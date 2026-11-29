@@ -1,0 +1,12 @@
+streamlit
+pandas
+openpyxl
+pypdf
+plotly
+langgraph
+langchain
+langchain-google-genai
+python-dotenv
+pydantic
+python-docx
+reportlab
