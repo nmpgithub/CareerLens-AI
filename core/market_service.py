@@ -39,6 +39,7 @@ def load_market_data() -> pd.DataFrame:
         df["Use_In_Fit_Score"] = df["Use_In_Fit_Score"].astype(str).str.lower().str.strip()
         return df
     except Exception as e:
+        print("MARKET DATA LOAD ERROR:", repr(e))
         # Return empty dataframe with correct schema
         return pd.DataFrame(columns=[
             "Role", "Standardized_Skill", "Skill_Category",
