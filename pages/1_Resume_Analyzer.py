@@ -7,6 +7,7 @@ Pro: Unlimited analyses
 import streamlit as st
 import sys
 import os
+from html import escape
 
 sys.path.insert(
     0,
@@ -15,7 +16,7 @@ sys.path.insert(
 
 st.set_page_config(
     page_title="Resume Analyzer | CareerLens AI",
-    page_icon="📄",
+    page_icon=":material/description:",
     layout="wide",
 )
 
@@ -26,12 +27,18 @@ import pandas as pd
 from core.ui_components import (
     inject_css,
     sidebar_branding,
-    hero_banner,
+    page_header,
     section_header,
     skill_chips,
     score_display,
     agent_activity_panel,
     empty_state,
+    notice,
+    pill,
+    rich_text,
+    style_chart,
+    CHART,
+    card_grid,
 )
 
 from core.agents import run_agent_workflow
@@ -44,11 +51,53 @@ from core.auth_service import (
 
 
 # ============================================================
+# RENDER HELPERS (presentation only)
+# ============================================================
+
+def _skill_card(skill_data, tone):
+    """One skill as a match card: name, category, demand pill and demand share."""
+
+    category_html = (
+        f'<div class="cl-match-meta">{escape(str(skill_data.category))}</div>'
+        if skill_data.category
+        else ""
+    )
+
+    return (
+        '<div class="cl-match-card cl-wrap">'
+        '<div class="cl-row">'
+        "<div>"
+        f'<div class="cl-match-skill">{escape(str(skill_data.skill))}</div>'
+        f"{category_html}"
+        "</div>"
+        f'{pill(f"{skill_data.demand_level} demand", tone)}'
+        "</div>"
+        '<div class="cl-match-meta">Market demand: '
+        f"<strong>{escape(str(skill_data.demand_percentage))}%</strong></div>"
+        "</div>"
+    )
+
+
+def _card_rows(cards):
+    """Two equal-height cards per row; one column on phones, so a ranked list
+    keeps its order."""
+
+    st.html(card_grid(cards, cols=2))
+
+
+# ============================================================
 # PAGE SETUP
 # ============================================================
 
 inject_css()
 sidebar_branding()
+
+page_header(
+    "Resume Analyzer",
+    "Upload your resume and pick a target role. CareerLens parses your profile with NLP, "
+    "calculates a weighted market fit score from its skills dataset and lists "
+    "your priority skill gaps.",
+)
 
 
 # ============================================================
@@ -82,8 +131,9 @@ if is_logged_in and current_user:
 
     if resume_access["plan"] == "Pro":
 
-        st.success(
-            "💎 CareerLens Pro — Unlimited Resume Analysis"
+        st.html(
+            f'<div class="cl-text">{pill("CareerLens Pro")} '
+            "Unlimited resume analysis</div>"
         )
 
     # --------------------------------------------------------
@@ -92,10 +142,10 @@ if is_logged_in and current_user:
 
     elif resume_access["allowed"]:
 
-        st.info(
-            f"🎁 CareerLens Free — "
-            f"{resume_access['remaining']} of "
-            f"{resume_access['limit']} resume analyses remaining."
+        st.html(
+            f'<div class="cl-text">{pill("CareerLens Free", "gray")} '
+            f"{escape(str(resume_access['remaining']))} of "
+            f"{escape(str(resume_access['limit']))} resume analyses remaining.</div>"
         )
 
     # --------------------------------------------------------
@@ -104,34 +154,20 @@ if is_logged_in and current_user:
 
     else:
 
-        st.error(
-            "🔒 Free Resume Analysis Limit Reached"
+        notice(
+            "Free resume analysis limit reached",
+            "You've used your 2 free resume analyses. "
+            "Upgrade to <strong>CareerLens Pro</strong> to continue analysing resumes "
+            "without the Free-plan limit and unlock the complete CareerLens "
+            "career-preparation toolkit.",
+            tone="warning",
         )
 
-        st.header(
-            "You've used your 2 free Resume Analyses."
-        )
-
-        st.write(
-            """
-You've already experienced CareerLens Resume Intelligence.
-
-Upgrade to **CareerLens Pro** to continue analyzing resumes
-without the Free-plan limit and unlock the complete CareerLens
-career-preparation toolkit.
-"""
-        )
-
-        upgrade_col, dashboard_col = st.columns(
-            2
-        )
-
-        with upgrade_col:
+        with st.container(horizontal=True):
 
             if st.button(
-                "💎 Upgrade to CareerLens Pro",
+                "Upgrade to CareerLens Pro",
                 type="primary",
-                use_container_width=True,
                 key="resume_upgrade_to_pro",
             ):
 
@@ -139,11 +175,8 @@ career-preparation toolkit.
                     "pages/9_Plans.py"
                 )
 
-        with dashboard_col:
-
             if st.button(
-                "← Back to Dashboard",
-                use_container_width=True,
+                "Back to dashboard",
                 key="resume_back_dashboard",
             ):
 
@@ -155,29 +188,12 @@ career-preparation toolkit.
 
 
 # ============================================================
-# HERO
-# ============================================================
-
-hero_banner(
-    badge="Resume Analyzer",
-    title="Upload. Analyze.",
-    title_highlight="Discover your market fit.",
-    subtitle=(
-        "Upload your resume and select a target role. "
-        "CareerLens AI will parse your profile using NLP, "
-        "calculate your weighted market fit score from our skills dataset, "
-        "and identify your priority skill gaps."
-    ),
-)
-
-
-# ============================================================
 # INPUT SECTION
 # ============================================================
 
 section_header(
-    "Step 1",
-    "Set Your Target",
+    "",
+    "Set your target",
     "Choose your role and upload your resume.",
 )
 
@@ -220,11 +236,10 @@ if is_logged_in and current_user:
 
     if resume_access["plan"] == "Free":
 
-        st.caption(
-            f"🎁 Free Plan: "
-            f"{resume_access['remaining']} of "
-            f"{resume_access['limit']} successful Resume Analyses remaining. "
+        st.html(
+            '<div class="cl-small cl-muted">'
             "A credit is used only after an analysis completes successfully."
+            "</div>"
         )
 
 
@@ -232,18 +247,11 @@ if is_logged_in and current_user:
 # ANALYZE BUTTON
 # ============================================================
 
-_, btn_col, _ = st.columns(
-    [2, 1, 2]
+analyze_btn = st.button(
+    "Analyse my resume",
+    type="primary",
+    key="analyze_resume_button",
 )
-
-with btn_col:
-
-    analyze_btn = st.button(
-        "🔍 Analyze My Career",
-        type="primary",
-        use_container_width=True,
-        key="analyze_resume_button",
-    )
 
 
 # ============================================================
@@ -266,11 +274,11 @@ if analyze_btn:
         if not latest_access["allowed"]:
 
             st.error(
-                "🔒 Your free Resume Analysis limit has been reached."
+                "Your free resume analysis limit has been reached."
             )
 
             if st.button(
-                "💎 View CareerLens Plans",
+                "View CareerLens plans",
                 type="primary",
                 key="analysis_limit_plans",
             ):
@@ -342,8 +350,8 @@ if analyze_btn:
         # ----------------------------------------------------
 
         with st.spinner(
-            "Running Resume Intelligence Agent + "
-            "Market Intelligence Agent..."
+            "Running the Resume Intelligence and "
+            "Market Intelligence agents..."
         ):
 
             state = run_agent_workflow(
@@ -411,7 +419,7 @@ if analyze_btn:
         if analysis_successful:
 
             st.success(
-                "Analysis complete!"
+                "Analysis complete."
             )
 
             if is_logged_in and current_user:
@@ -424,8 +432,8 @@ if analyze_btn:
                 if updated_access["plan"] == "Free":
 
                     st.info(
-                        f"🎁 Free Resume Analyses remaining: "
-                        f"{updated_access['remaining']} / "
+                        f"Free resume analyses remaining: "
+                        f"{updated_access['remaining']} of "
                         f"{updated_access['limit']}"
                     )
 
@@ -482,17 +490,16 @@ if "cl_state" in st.session_state:
     if profile is None or market_fit is None:
 
         empty_state(
-            "📄",
+            "file-text",
             "No analysis yet",
-            "Upload a resume and click Analyze.",
+            "Upload a resume and select Analyse my resume.",
         )
 
         st.stop()
 
 
-    st.markdown(
-        '<hr class="cl-divider">',
-        unsafe_allow_html=True,
+    st.html(
+        '<hr class="cl-divider">'
     )
 
 
@@ -501,11 +508,11 @@ if "cl_state" in st.session_state:
     # ========================================================
 
     section_header(
-        "Candidate Profile",
-        "Extracted from Your Resume",
+        "",
+        "Your profile",
         (
-            "Parsed by the Resume Intelligence Agent "
-            "using NLP."
+            "Extracted from your resume by the "
+            "Resume Intelligence Agent using NLP."
         ),
     )
 
@@ -521,57 +528,54 @@ if "cl_state" in st.session_state:
 
     with p_col1:
 
-        with st.container(
-            border=True
-        ):
+        contact_lines = ""
 
-            st.markdown(
-                f"### {profile.name or 'Name not detected'}"
+        if profile.email:
+
+            contact_lines += (
+                f'<div class="cl-small cl-muted">{escape(str(profile.email))}</div>'
             )
 
-            if profile.email:
+        if profile.phone:
 
-                st.write(
-                    f"📧 {profile.email}"
-                )
-
-            if profile.phone:
-
-                st.write(
-                    f"📱 {profile.phone}"
-                )
-
-            if profile.location:
-
-                st.write(
-                    f"📍 {profile.location}"
-                )
-
-            st.divider()
-
-            st.caption(
-                "EXPERIENCE"
+            contact_lines += (
+                f'<div class="cl-small cl-muted">{escape(str(profile.phone))}</div>'
             )
 
-            st.markdown(
-                f"**{profile.years_of_experience} years**"
+        if profile.location:
+
+            contact_lines += (
+                f'<div class="cl-small cl-muted">{escape(str(profile.location))}</div>'
             )
 
-            st.caption(
-                "PROFILE TYPE"
-            )
+        profile_rows = (
+            "<tr><td>Experience</td>"
+            f"<td>{escape(str(profile.years_of_experience))} years</td></tr>"
+        )
 
-            if profile.is_student:
+        if profile.is_student:
 
-                st.markdown(
-                    "**Student / Early Career**"
-                )
+            profile_type = "Student / early career"
 
-            else:
+        else:
 
-                st.markdown(
-                    "**Professional**"
-                )
+            profile_type = "Professional"
+
+        profile_rows += (
+            f"<tr><td>Profile type</td><td>{profile_type}</td></tr>"
+        )
+
+        st.html(
+            '<div class="cl-card cl-stack">'
+            '<div class="cl-wrap">'
+            '<div class="cl-card-title">'
+            f"{escape(str(profile.name or 'Name not detected'))}"
+            "</div>"
+            f"{contact_lines}"
+            "</div>"
+            f'<table class="cl-kv">{profile_rows}</table>'
+            "</div>"
+        )
 
 
     # --------------------------------------------------------
@@ -582,17 +586,12 @@ if "cl_state" in st.session_state:
 
         if profile.summary:
 
-            with st.container(
-                border=True
-            ):
-
-                st.caption(
-                    "PROFESSIONAL SUMMARY"
-                )
-
-                st.write(
-                    profile.summary
-                )
+            st.html(
+                '<div class="cl-card cl-wrap">'
+                '<div class="cl-card-title">Professional summary</div>'
+                f"{rich_text(profile.summary)}"
+                "</div>"
+            )
 
 
         s1, s2, s3, s4 = st.columns(
@@ -600,12 +599,12 @@ if "cl_state" in st.session_state:
         )
 
         s1.metric(
-            "Skills Detected",
+            "Skills detected",
             len(profile.all_skills),
         )
 
         s2.metric(
-            "Experience Entries",
+            "Experience entries",
             len(profile.experience),
         )
 
@@ -624,51 +623,48 @@ if "cl_state" in st.session_state:
     # MARKET FIT
     # ========================================================
 
-    st.markdown(
-        '<hr class="cl-divider">',
-        unsafe_allow_html=True,
+    st.html(
+        '<hr class="cl-divider">'
     )
 
 
     section_header(
-        "Market Fit Analysis",
-        f"{target_role} Career Fit Score",
+        "",
+        f"Career fit for {escape(str(target_role))}",
         (
             "Calculated deterministically from the "
-            "CareerLens skills dataset — not an "
+            "CareerLens skills dataset, not an "
             "AI-generated number."
         ),
     )
 
 
+    # The score card carries the fit score at one decimal, so the
+    # stat row below lists only the counts.
     score_display(
         score=market_fit.fit_score,
         tier=market_fit.recommendation_tier,
         description=market_fit.summary_explanation,
+        decimals=1,
     )
 
 
-    m1, m2, m3, m4 = st.columns(
-        4
+    m1, m2, m3 = st.columns(
+        3
     )
 
     m1.metric(
-        "Market Fit Score",
-        f"{market_fit.fit_score:.1f}%",
-    )
-
-    m2.metric(
-        "Matched Skills",
+        "Matched skills",
         market_fit.matched_count,
     )
 
-    m3.metric(
-        "Skill Gaps",
+    m2.metric(
+        "Skill gaps",
         market_fit.missing_count,
     )
 
-    m4.metric(
-        "Total Role Skills",
+    m3.metric(
+        "Total role skills",
         market_fit.total_role_skills,
     )
 
@@ -677,18 +673,17 @@ if "cl_state" in st.session_state:
     # MARKET ALIGNMENT
     # ========================================================
 
-    st.markdown(
-        '<hr class="cl-divider">',
-        unsafe_allow_html=True,
+    st.html(
+        '<hr class="cl-divider">'
     )
 
 
     section_header(
-        "Skill Demand Chart",
-        "Market Alignment Visualization",
+        "",
+        "Market alignment",
         (
             "Top skills ranked by market demand, "
-            "colored by your match status."
+            "coloured by your match status."
         ),
     )
 
@@ -745,9 +740,9 @@ if "cl_state" in st.session_state:
             orientation="h",
             color_discrete_map={
                 "✓ Matched":
-                    "#4f46e5",
+                    CHART["green"],
                 "✗ Skill Gap":
-                    "#e2e8f0",
+                    CHART["red"],
             },
             height=max(
                 400,
@@ -757,30 +752,21 @@ if "cl_state" in st.session_state:
 
 
         fig.update_layout(
-            margin=dict(
-                l=0,
-                r=10,
-                t=10,
-                b=10,
-            ),
-            plot_bgcolor=
-                "rgba(0,0,0,0)",
-            paper_bgcolor=
-                "rgba(0,0,0,0)",
             legend_title_text="",
+            legend=dict(
+                orientation="h",
+                yanchor="bottom",
+                y=1.02,
+                xanchor="left",
+                x=0,
+            ),
             yaxis=dict(
-                autorange=True
+                autorange=True,
+                title=None,
             ),
             xaxis=dict(
                 title=
-                    "Market Demand (%)",
-                gridcolor=
-                    "#f1f5f9",
-            ),
-            font=dict(
-                family=
-                    "Inter, sans-serif",
-                size=12,
+                    "Market demand (%)",
             ),
         )
 
@@ -790,9 +776,40 @@ if "cl_state" in st.session_state:
         )
 
 
+        # Display names only: the Status values and colour keys above
+        # stay as they are; the legend and tooltip drop the glyphs.
+        legend_labels = {
+            "✓ Matched": "Matched",
+            "✗ Skill Gap": "Skill gap",
+        }
+
+        fig.for_each_trace(
+            lambda trace: trace.update(
+                name=legend_labels.get(trace.name, trace.name),
+                hovertemplate=(
+                    "%{y}<br>Market demand: %{x}%<extra>"
+                    + legend_labels.get(trace.name, trace.name)
+                    + "</extra>"
+                ),
+            )
+        )
+
+
+        style_chart(fig)
+
+
         st.plotly_chart(
             fig,
             use_container_width=True,
+        )
+
+    else:
+
+        empty_state(
+            "bar-chart",
+            "No skills to chart",
+            "Matched and missing skills for this role appear here, "
+            "ranked by market demand.",
         )
 
 
@@ -800,15 +817,14 @@ if "cl_state" in st.session_state:
     # SKILLS INVENTORY
     # ========================================================
 
-    st.markdown(
-        '<hr class="cl-divider">',
-        unsafe_allow_html=True,
+    st.html(
+        '<hr class="cl-divider">'
     )
 
 
     section_header(
-        "Skills Inventory",
-        "Skills Detected in Your Resume",
+        "",
+        "Skills detected in your resume",
     )
 
 
@@ -822,7 +838,7 @@ if "cl_state" in st.session_state:
         with t1:
 
             st.markdown(
-                "**Technical Skills**"
+                "**Technical skills**"
             )
 
             skill_chips(
@@ -838,39 +854,47 @@ if "cl_state" in st.session_state:
         with t2:
 
             st.markdown(
-                "**Business Skills**"
+                "**Business skills**"
             )
 
-            skill_chips(
-                (
-                    profile.business_skills[:8]
-                    if profile.business_skills
-                    else []
-                ),
-                "green",
-            )
+            if profile.business_skills:
+
+                skill_chips(
+                    profile.business_skills[:8],
+                    "green",
+                )
+
+            else:
+
+                st.caption(
+                    "None detected"
+                )
 
 
         with t3:
 
             st.markdown(
-                "**Soft Skills**"
+                "**Soft skills**"
             )
 
-            skill_chips(
-                (
-                    profile.soft_skills[:8]
-                    if profile.soft_skills
-                    else []
-                ),
-                "gray",
-            )
+            if profile.soft_skills:
+
+                skill_chips(
+                    profile.soft_skills[:8],
+                    "gray",
+                )
+
+            else:
+
+                st.caption(
+                    "None detected"
+                )
 
 
     else:
 
         empty_state(
-            "🔍",
+            "search",
             "No skills detected",
             (
                 "Try using a text-based PDF "
@@ -883,15 +907,14 @@ if "cl_state" in st.session_state:
     # MATCHED SKILLS
     # ========================================================
 
-    st.markdown(
-        '<hr class="cl-divider">',
-        unsafe_allow_html=True,
+    st.html(
+        '<hr class="cl-divider">'
     )
 
 
     section_header(
-        "Matched Skills",
-        "Your Strengths for This Role",
+        "",
+        "Your strengths for this role",
         (
             "Skills in your resume "
             "with high market demand."
@@ -901,66 +924,34 @@ if "cl_state" in st.session_state:
 
     if market_fit.matched_skills:
 
-        match_cols = st.columns(
-            2
+        _card_rows(
+            [
+                _skill_card(skill_data, "green")
+                for skill_data in market_fit.matched_skills[:8]
+            ]
         )
 
+    else:
 
-        for i, skill_data in enumerate(
-            market_fit.matched_skills[:8]
-        ):
-
-            with match_cols[
-                i % 2
-            ]:
-
-                with st.container(
-                    border=True
-                ):
-
-                    st.caption(
-                        "MATCHED SKILL"
-                    )
-
-                    st.markdown(
-                        f"### {skill_data.skill}"
-                    )
-
-                    demand_col, level_col = (
-                        st.columns(2)
-                    )
-
-                    demand_col.metric(
-                        "Market Demand",
-                        f"{skill_data.demand_percentage}%",
-                    )
-
-                    level_col.metric(
-                        "Demand Level",
-                        skill_data.demand_level,
-                    )
-
-                    if skill_data.category:
-
-                        st.caption(
-                            f"Category: "
-                            f"{skill_data.category}"
-                        )
+        empty_state(
+            "search",
+            "No matched skills",
+            "None of this role's skills were found in your resume.",
+        )
 
 
     # ========================================================
     # PRIORITY GAPS
     # ========================================================
 
-    st.markdown(
-        '<hr class="cl-divider">',
-        unsafe_allow_html=True,
+    st.html(
+        '<hr class="cl-divider">'
     )
 
 
     section_header(
-        "Priority Skill Gaps",
-        "Top Gaps to Close",
+        "",
+        "Top gaps to close",
         (
             "Missing skills ranked by "
             "market demand impact."
@@ -970,42 +961,26 @@ if "cl_state" in st.session_state:
 
     if market_fit.priority_gaps:
 
-        for gap in market_fit.priority_gaps:
-
-            with st.container(
-                border=True
-            ):
-
-                gap_left, gap_right = (
-                    st.columns(
-                        [3, 1]
-                    )
+        _card_rows(
+            [
+                _skill_card(
+                    gap,
+                    {
+                        "high": "red",
+                        "medium": "amber",
+                    }.get(str(gap.demand_level).lower(), "gray"),
                 )
+                for gap in market_fit.priority_gaps
+            ]
+        )
 
-                with gap_left:
+    else:
 
-                    st.markdown(
-                        f"### {gap.skill}"
-                    )
-
-                    if gap.category:
-
-                        st.caption(
-                            gap.category
-                        )
-
-
-                with gap_right:
-
-                    st.metric(
-                        "Market Demand",
-                        f"{gap.demand_percentage}%",
-                    )
-
-                    st.caption(
-                        f"Demand Level: "
-                        f"{gap.demand_level}"
-                    )
+        empty_state(
+            "check-circle",
+            "No priority gaps",
+            "No missing skills were ranked as priority gaps for this role.",
+        )
 
 
     # ========================================================
@@ -1046,15 +1021,14 @@ if "cl_state" in st.session_state:
     # AGENT ACTIVITY
     # ========================================================
 
-    st.markdown(
-        '<hr class="cl-divider">',
-        unsafe_allow_html=True,
+    st.html(
+        '<hr class="cl-divider">'
     )
 
 
     section_header(
-        "Agent Activity",
-        "AI Execution Log",
+        "",
+        "Agent activity",
     )
 
 

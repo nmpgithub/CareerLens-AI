@@ -9,6 +9,7 @@ Selected Plan
 
 import os
 import sys
+from html import escape
 from pathlib import Path
 
 import streamlit as st
@@ -20,9 +21,9 @@ sys.path.insert(
 
 st.set_page_config(
     page_title="Payment | CareerLens AI",
-    page_icon="💳",
+    page_icon=":material/payments:",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="auto",
 )
 
 from core.auth_service import (
@@ -34,6 +35,25 @@ from core.auth_service import (
 from core.payment_service import (
     submit_payment_request,
     get_latest_payment_request,
+)
+
+from core.ui_components import (
+    inject_css,
+    sidebar_branding,
+    page_header,
+    section_header,
+    notice,
+    pill,
+)
+
+
+inject_css()
+sidebar_branding()
+
+page_header(
+    "Payment",
+    "Pay with the CareerLens UPI QR, then submit your "
+    "transaction details for verification.",
 )
 
 
@@ -57,12 +77,14 @@ if (
     not st.session_state.get("authenticated")
     or not st.session_state.get("user")
 ):
-    st.warning(
-        "Please sign in before purchasing CareerLens Pro."
+    notice(
+        "Sign in required",
+        "Please sign in before purchasing CareerLens Pro.",
+        tone="warning",
     )
 
     if st.button(
-        "Sign In →",
+        "Sign in",
         type="primary",
     ):
         st.switch_page(
@@ -104,18 +126,16 @@ subscription = get_subscription_status(
 
 if subscription["is_pro"]:
 
-    st.success(
-        f"💎 You already have "
-        f"{subscription['plan_name']}."
-    )
-
-    st.info(
+    notice(
+        f"You already have "
+        f"{escape(str(subscription['plan_name']))}.",
         f"Your CareerLens Pro subscription has "
-        f"{subscription['days_remaining']} days remaining."
+        f"{escape(str(subscription['days_remaining']))} days remaining.",
+        tone="success",
     )
 
     if st.button(
-        "← Back to Dashboard",
+        "Back to dashboard",
         type="primary",
     ):
         st.switch_page(
@@ -135,12 +155,14 @@ plan_key = st.session_state.get(
 
 if not plan_key:
 
-    st.warning(
-        "No CareerLens Pro plan has been selected."
+    notice(
+        "No CareerLens Pro plan has been selected.",
+        "Choose a plan to continue to payment.",
+        tone="warning",
     )
 
     if st.button(
-        "← Choose a Plan",
+        "Choose a plan",
         type="primary",
     ):
         st.switch_page(
@@ -156,12 +178,14 @@ plan = get_pro_plan(
 
 if not plan:
 
-    st.error(
-        "The selected CareerLens Pro plan is invalid."
+    notice(
+        "The selected CareerLens Pro plan is invalid.",
+        "Go back to Plans and choose a plan again.",
+        tone="danger",
     )
 
     if st.button(
-        "← Back to Plans"
+        "Back to plans"
     ):
         st.switch_page(
             "pages/9_Plans.py"
@@ -176,83 +200,16 @@ plan_days = plan["days"]
 
 
 # ============================================================
-# STYLE
-# ============================================================
-
-st.markdown(
-    """
-    <style>
-
-    .block-container {
-        max-width: 1150px;
-        padding-top: 2.3rem;
-        padding-bottom: 4rem;
-    }
-
-    h1, h2, h3 {
-        letter-spacing: -0.035em;
-    }
-
-    div.stButton > button {
-        min-height: 48px;
-        border-radius: 12px;
-        font-weight: 700;
-    }
-
-    button[kind="primary"] {
-        background: linear-gradient(
-            135deg,
-            #4f46e5,
-            #7c3aed
-        ) !important;
-
-        color: white !important;
-        border: none !important;
-    }
-
-    [data-testid="stVerticalBlockBorderWrapper"] {
-        border-radius: 18px !important;
-    }
-
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
-
-
-# ============================================================
 # HEADER
 # ============================================================
 
-header_left, header_right = st.columns(
-    [5, 1]
-)
-
-with header_left:
-
-    st.caption(
-        "CAREERLENS PRO CHECKOUT"
+if st.button(
+    "Back to plans",
+    icon=":material/arrow_back:",
+):
+    st.switch_page(
+        "pages/9_Plans.py"
     )
-
-    st.title(
-        "Complete your CareerLens Pro upgrade."
-    )
-
-    st.write(
-        "Pay using the CareerLens UPI QR and submit "
-        "your transaction details for verification."
-    )
-
-
-with header_right:
-
-    if st.button(
-        "← Plans",
-        use_container_width=True,
-    ):
-        st.switch_page(
-            "pages/9_Plans.py"
-        )
 
 
 # ============================================================
@@ -269,35 +226,32 @@ if (
     and latest_payment["status"] == "Pending"
 ):
 
-    st.divider()
-
-    st.warning(
-        "⏳ You already have a payment pending verification."
-    )
-
-    st.markdown(
-        f"""
-### Payment submitted
-
-**Plan:** {latest_payment['plan_name']}
-
-**Amount:** ₹{latest_payment['amount']}
-
-**Transaction ID:** {latest_payment['transaction_id']}
-
-**Status:** ⏳ Pending Verification
-"""
-    )
-
-    st.info(
+    notice(
+        "You already have a payment pending verification.",
         "CareerLens Pro will activate after your "
-        "payment is approved by the administrator."
+        "payment is approved by the administrator.",
+        tone="warning",
+    )
+
+    st.html(
+        '<div class="cl-card cl-measure">'
+        '<div class="cl-card-title">Payment submitted</div>'
+        '<table class="cl-kv">'
+        '<tr><td>Plan</td>'
+        f'<td class="cl-wrap">{escape(str(latest_payment["plan_name"]))}</td></tr>'
+        '<tr><td>Amount</td>'
+        f'<td>₹{escape(str(latest_payment["amount"]))}</td></tr>'
+        '<tr><td>Transaction ID</td>'
+        f'<td class="cl-wrap">{escape(str(latest_payment["transaction_id"]))}</td></tr>'
+        '<tr><td>Status</td>'
+        f'<td>{pill("Pending verification", "amber")}</td></tr>'
+        '</table>'
+        '</div>'
     )
 
     if st.button(
-        "← Back to Dashboard",
+        "Back to dashboard",
         type="primary",
-        use_container_width=True,
     ):
         st.switch_page(
             "pages/0_Dashboard.py"
@@ -310,64 +264,38 @@ if (
 # ORDER SUMMARY
 # ============================================================
 
-st.divider()
-
-st.caption(
-    "ORDER SUMMARY"
+section_header(
+    "",
+    "Order summary",
 )
 
-st.header(
-    "Your selected plan"
-)
+with st.container(
+    border=True
+):
 
+    summary_plan, summary_amount, summary_days = st.columns(
+        3
+    )
 
-summary1, summary2, summary3 = st.columns(
-    3
-)
+    with summary_plan:
 
-
-with summary1:
-
-    with st.container(
-        border=True
-    ):
-
-        st.caption(
-            "PLAN"
+        st.html(
+            '<div class="cl-muted cl-small">Plan</div>'
+            f'<div class="cl-text"><strong>{escape(str(plan_name))}</strong></div>'
         )
 
-        st.markdown(
-            f"### 💎 {plan_name}"
+    with summary_amount:
+
+        st.html(
+            '<div class="cl-muted cl-small">Amount</div>'
+            f'<div class="cl-text"><strong>₹{escape(str(plan_price))}</strong></div>'
         )
 
+    with summary_days:
 
-with summary2:
-
-    with st.container(
-        border=True
-    ):
-
-        st.caption(
-            "AMOUNT"
-        )
-
-        st.markdown(
-            f"## ₹{plan_price}"
-        )
-
-
-with summary3:
-
-    with st.container(
-        border=True
-    ):
-
-        st.caption(
-            "VALIDITY"
-        )
-
-        st.markdown(
-            f"## {plan_days} Days"
+        st.html(
+            '<div class="cl-muted cl-small">Validity</div>'
+            f'<div class="cl-text"><strong>{escape(str(plan_days))} days</strong></div>'
         )
 
 
@@ -377,12 +305,9 @@ with summary3:
 
 st.divider()
 
-st.caption(
-    "PAYMENT"
-)
-
-st.header(
-    f"Pay ₹{plan_price}"
+section_header(
+    "",
+    f"Pay ₹{plan_price}",
 )
 
 
@@ -393,7 +318,7 @@ payment_left, payment_right = st.columns(
 
 
 # ============================================================
-# LEFT — QR
+# LEFT: QR
 # ============================================================
 
 with payment_left:
@@ -402,16 +327,12 @@ with payment_left:
         border=True
     ):
 
-        st.markdown(
-            "### 📱 Scan & Pay"
+        st.html(
+            '<div class="cl-card-title">Scan and pay</div>'
+            '<div class="cl-card-body">Pay exactly '
+            f'<strong>₹{escape(str(plan_price))}</strong> '
+            'using the UPI QR below.</div>'
         )
-
-        st.write(
-            f"Pay exactly **₹{plan_price}** "
-            "using the UPI QR below."
-        )
-
-        st.write("")
 
         # ----------------------------------------------------
         # QR IMAGE
@@ -419,64 +340,46 @@ with payment_left:
 
         if QR_PATH.exists():
 
-            qr_left, qr_center, qr_right = st.columns(
-                [1, 2, 1]
+            st.image(
+                str(QR_PATH),
+                width=240,
             )
-
-            with qr_center:
-
-                st.image(
-                    str(QR_PATH),
-                    width=240,
-                )
 
         else:
 
-            st.error(
-                "UPI QR image could not be found."
-            )
-
-            st.caption(
+            notice(
+                "UPI QR image could not be found.",
                 "Expected file: "
-                "pages/Assets/careerlens_upi_qr.png"
+                "pages/Assets/careerlens_upi_qr.png",
+                tone="danger",
             )
-
-
-        st.write("")
-
-        st.success(
-            f"Amount to Pay: ₹{plan_price}"
-        )
 
         st.caption(
             "You can scan this QR using any supported UPI app."
         )
 
-        st.divider()
-
-        st.markdown(
-            "### Payment Instructions"
-        )
-
-        st.markdown(
-            f"""
-1. Open your UPI payment app.
-
-2. Scan the QR code shown above.
-
-3. Pay exactly **₹{plan_price}**.
-
-4. Wait for the payment to complete successfully.
-
-5. Copy the **UPI UTR / Transaction ID**.
-
-6. Enter the details in the verification form.
-"""
+        st.html(
+            '<hr class="cl-divider">'
+            '<div class="cl-card-title">Payment instructions</div>'
+            '<ol class="cl-list">'
+            '<li><span class="cl-num">1</span>'
+            '<span>Open your UPI payment app.</span></li>'
+            '<li><span class="cl-num">2</span>'
+            '<span>Scan the QR code shown above.</span></li>'
+            '<li><span class="cl-num">3</span>'
+            f'<span>Pay exactly <strong>₹{escape(str(plan_price))}</strong>.</span></li>'
+            '<li><span class="cl-num">4</span>'
+            '<span>Wait for the payment to complete successfully.</span></li>'
+            '<li><span class="cl-num">5</span>'
+            '<span>Copy the <strong>UPI UTR / Transaction ID</strong>.</span></li>'
+            '<li><span class="cl-num">6</span>'
+            '<span>Enter the details in the verification form.</span></li>'
+            '</ol>'
         )
 
 
 # ============================================================
-# RIGHT — PAYMENT FORM
+# RIGHT: PAYMENT FORM
 # ============================================================
 
 with payment_right:
@@ -485,13 +388,10 @@ with payment_right:
         border=True
     ):
 
-        st.markdown(
-            "### 🧾 Submit Payment Details"
-        )
-
-        st.write(
-            "After completing the payment, submit "
-            "your transaction details below."
+        st.html(
+            '<div class="cl-card-title">Submit payment details</div>'
+            '<div class="cl-card-body">After completing the payment, '
+            'submit your transaction details below.</div>'
         )
 
 
@@ -600,11 +500,11 @@ if submit_payment:
         if success:
 
             st.success(
-                "🎉 Payment details submitted successfully!"
+                "Payment details submitted successfully."
             )
 
             st.info(
-                "⏳ Your payment is now pending verification. "
+                "Your payment is now pending verification. "
                 "CareerLens Pro will activate only after "
                 "administrator approval."
             )
@@ -617,7 +517,7 @@ if submit_payment:
 
 
             if st.button(
-                "Go to Dashboard →",
+                "Go to dashboard",
                 type="primary",
                 key="payment_dashboard",
             ):
@@ -640,73 +540,35 @@ if submit_payment:
 
 st.divider()
 
-st.caption(
-    "HOW ACTIVATION WORKS"
+section_header(
+    "",
+    "How activation works",
+    "Your Pro access starts after verification.",
 )
 
-st.header(
-    "Your Pro access starts after verification."
+st.html(
+    '<ol class="cl-list">'
+    '<li><span class="cl-num">1</span>'
+    '<span><strong>Pay.</strong> Scan the UPI QR and pay '
+    f'₹{escape(str(plan_price))}.</span></li>'
+    '<li><span class="cl-num">2</span>'
+    '<span><strong>Verify.</strong> Submit your UTR. The payment remains '
+    'Pending until administrator verification.</span></li>'
+    '<li><span class="cl-num">3</span>'
+    '<span><strong>Activate.</strong> After approval, all CareerLens Pro '
+    f'services unlock for {escape(str(plan_days))} days.</span></li>'
+    '</ol>'
 )
-
-
-step1, step2, step3 = st.columns(
-    3
-)
-
-
-with step1:
-
-    with st.container(
-        border=True
-    ):
-
-        st.markdown(
-            "### 1️⃣ Pay"
-        )
-
-        st.write(
-            f"Scan the UPI QR and pay ₹{plan_price}."
-        )
-
-
-with step2:
-
-    with st.container(
-        border=True
-    ):
-
-        st.markdown(
-            "### 2️⃣ Verify"
-        )
-
-        st.write(
-            "Submit your UTR. The payment remains "
-            "Pending until administrator verification."
-        )
-
-
-with step3:
-
-    with st.container(
-        border=True
-    ):
-
-        st.markdown(
-            "### 3️⃣ Activate"
-        )
-
-        st.write(
-            f"After approval, all CareerLens Pro "
-            f"services unlock for {plan_days} days."
-        )
 
 
 # ============================================================
 # IMPORTANT NOTE
 # ============================================================
 
-st.info(
+notice(
+    "When your Pro validity begins",
     "Your Pro validity begins when the administrator "
-    "approves the payment — not when the payment request "
-    "is submitted."
+    "approves the payment, not when the payment request "
+    "is submitted.",
+    tone="info",
 )

@@ -1,5 +1,21 @@
 import streamlit as st
+from html import escape
 from pypdf import PdfReader
+
+from core.ui_components import page_header, section_header
+
+
+def _divider():
+    st.html('<hr class="cl-divider">')
+
+
+def _template_card(name, description):
+    st.html(
+        '<div class="cl-card">'
+        f'<div class="cl-card-title">{escape(name)}</div>'
+        f'<div class="cl-card-body">{escape(description)}</div>'
+        '</div>'
+    )
 
 
 def show_resume_builder():
@@ -7,22 +23,19 @@ def show_resume_builder():
     # --------------------------------
     # HEADER
     # --------------------------------
-    st.markdown("## Build Your ATS-Friendly Resume")
-
-    st.caption(
-        "Create a role-targeted resume using your experience, "
-        "skills and CareerLens market intelligence."
+    page_header(
+        "Build Resume",
+        "Build an ATS-friendly resume for your target role from your experience, "
+        "skills and CareerLens market intelligence.",
     )
-
-    st.divider()
 
     # --------------------------------
     # STEP 1 - TARGET ROLE
     # --------------------------------
-    st.markdown("### 1. Choose Your Target Role")
+    section_header("", "1. Choose your target role")
 
     target_role = st.selectbox(
-        "Target Role",
+        "Target role",
         [
             "Business Analyst",
             "Data Analyst"
@@ -33,7 +46,9 @@ def show_resume_builder():
     # --------------------------------
     # STEP 2 - STARTING METHOD
     # --------------------------------
-    st.markdown("### 2. How would you like to start?")
+    _divider()
+
+    section_header("", "2. How would you like to start?")
 
     start_method = st.radio(
         "Choose an option",
@@ -58,22 +73,29 @@ def show_resume_builder():
             key="builder_resume"
         )
 
+        # Presentation only: once step 3 is on screen, its button leads.
+        step_three_open = uploaded_resume is not None
+
     # --------------------------------
     # BUILD FROM SCRATCH
     # --------------------------------
     else:
 
-        st.info(
+        st.html(
+            '<div class="cl-text cl-muted">'
             "You will enter your education, experience, projects, "
             "skills and certifications in the next step."
+            "</div>"
         )
+
+        step_three_open = True
 
     # --------------------------------
     # CONTINUE BUTTON
     # --------------------------------
     continue_builder = st.button(
-        "Continue to Resume Builder →",
-        type="primary",
+        "Continue to resume builder",
+        type="secondary" if step_three_open else "primary",
         key="continue_resume_builder"
     )
 
@@ -134,25 +156,28 @@ def show_resume_builder():
     # --------------------------------
     if uploaded_resume is not None or start_method == "Build my resume from scratch":
 
-        st.divider()
+        _divider()
 
-        st.markdown("## 3. Choose Your Resume Template")
-
-        st.caption(
-            "Choose an ATS-friendly design for your "
-            "role-targeted resume."
+        section_header(
+            "",
+            "3. Choose your resume template",
+            "Choose an ATS-friendly design for your role-targeted resume.",
         )
 
-        template = st.radio(
-            "Resume Format",
-            [
-                "Classic ATS",
-                "Modern Professional",
-                "Executive Minimal",
-                "Early Career"
-            ],
-            key="resume_template"
-        )
+        pick_col, desc_col = st.columns([1, 2])
+
+        with pick_col:
+
+            template = st.radio(
+                "Resume format",
+                [
+                    "Classic ATS",
+                    "Modern Professional",
+                    "Executive Minimal",
+                    "Early Career"
+                ],
+                key="resume_template"
+            )
 
         # Save selected template
         st.session_state["selected_template"] = template
@@ -160,40 +185,52 @@ def show_resume_builder():
         # --------------------------------
         # TEMPLATE DESCRIPTIONS
         # --------------------------------
-        if template == "Classic ATS":
+        with desc_col:
 
-            st.info(
-                "Classic ATS — Clean single-column layout designed "
-                "for maximum ATS readability and corporate roles."
-            )
+            if template == "Classic ATS":
 
-        elif template == "Modern Professional":
+                _template_card(
+                    "Classic ATS",
+                    "Clean single-column layout designed "
+                    "for maximum ATS readability and corporate roles.",
+                )
 
-            st.info(
-                "Modern Professional — Clean contemporary layout "
-                "ideal for analytics, technology and business roles."
-            )
+            elif template == "Modern Professional":
 
-        elif template == "Executive Minimal":
+                _template_card(
+                    "Modern Professional",
+                    "Clean contemporary layout "
+                    "ideal for analytics, technology and business roles.",
+                )
 
-            st.info(
-                "Executive Minimal — Premium minimal design with "
-                "strong emphasis on experience and achievements."
-            )
+            elif template == "Executive Minimal":
 
-        elif template == "Early Career":
+                _template_card(
+                    "Executive Minimal",
+                    "Premium minimal design with "
+                    "strong emphasis on experience and achievements.",
+                )
 
-            st.info(
-                "Early Career — Designed for students and early-career "
-                "professionals with emphasis on skills, projects and education."
-            )
+            elif template == "Early Career":
+
+                _template_card(
+                    "Early Career",
+                    "Designed for students and early-career "
+                    "professionals with emphasis on skills, projects and education.",
+                )
 
         # --------------------------------
         # SELECT TEMPLATE BUTTON
         # --------------------------------
+        # Once a template is confirmed, "Generate my targeted resume"
+        # below becomes the page's main action.
         select_template = st.button(
-            "Use This Template →",
-            type="primary",
+            "Use this template",
+            type=(
+                "secondary"
+                if st.session_state.get("template_confirmed", False)
+                else "primary"
+            ),
             key="select_resume_template"
         )
 
@@ -211,9 +248,9 @@ def show_resume_builder():
     # --------------------------------
     if st.session_state.get("template_confirmed", False):
 
-        st.divider()
+        _divider()
 
-        st.markdown("## 4. Resume Content")
+        section_header("", "4. Resume content")
 
         selected_role = target_role
 
@@ -222,20 +259,21 @@ def show_resume_builder():
             "Resume Template"
         )
 
-        st.write(
-            f"**Target Role:** {selected_role}"
-        )
-
-        st.write(
-            f"**Selected Template:** {selected_template}"
-        )
-
-        st.info(
+        st.html(
+            '<div class="cl-card cl-measure">'
+            '<table class="cl-kv">'
+            f'<tr><td>Target role</td><td>{escape(str(selected_role))}</td></tr>'
+            f'<tr><td>Selected template</td><td>{escape(str(selected_template))}</td></tr>'
+            '</table>'
+            '<div class="cl-note">'
             "Next, CareerLens will use your resume information "
             "and target-role market intelligence to prepare your "
             "role-specific ATS-friendly resume."
+            '</div>'
+            '</div>'
         )
-                # --------------------------------
+
+        # --------------------------------
         # EXTRACTED RESUME CONTENT
         # --------------------------------
         resume_text = ""
@@ -256,7 +294,7 @@ def show_resume_builder():
                 st.error(f"Could not read resume: {e}")
         if resume_text:
 
-            st.markdown("### Review Your Resume Information")
+            st.markdown("**Review your resume information**")
 
             st.caption(
                 "CareerLens extracted the information below from your uploaded "
@@ -273,7 +311,7 @@ def show_resume_builder():
             st.session_state["final_resume_content"] = edited_resume_text
 
             generate_resume = st.button(
-                "Generate My Targeted Resume →",
+                "Generate my targeted resume",
                 type="primary",
                 key="generate_targeted_resume"
             )

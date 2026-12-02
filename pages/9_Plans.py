@@ -5,6 +5,7 @@ Free vs Pro subscription plans.
 
 import os
 import sys
+from html import escape
 import streamlit as st
 
 sys.path.insert(
@@ -14,15 +15,94 @@ sys.path.insert(
 
 st.set_page_config(
     page_title="Plans | CareerLens AI",
-    page_icon="💎",
+    page_icon=":material/workspace_premium:",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="auto",
 )
 
 from core.auth_service import (
     get_user_by_id,
     get_all_feature_usage,
     get_subscription_status,
+)
+from core.ui_components import (
+    inject_css,
+    sidebar_branding,
+    page_header,
+    section_header,
+    notice,
+    pill,
+    check_list,
+)
+
+inject_css()
+sidebar_branding()
+
+
+# ============================================================
+# PLAN CONTENT AND MARKUP
+# ============================================================
+
+FREE_FEATURES = [
+    "2 resume analyses",
+    "1 JD Match",
+    "1 AI resume optimization",
+    "1 career roadmap",
+    "10 personalized interview questions",
+    "5 AI Career Assistant messages",
+    "Basic Skill Intelligence",
+    "Agent Activity",
+    "CareerLens user profile",
+]
+
+PRO_FEATURES = [
+    "Unlimited resume analysis",
+    "Unlimited JD matching",
+    "Unlimited AI Resume Studio",
+    "Resume generation & downloads",
+    "Unlimited career roadmaps",
+    "Full 60-question Interview Coach",
+    "Unlimited AI Career Assistant",
+    "Complete Skill Intelligence",
+    "Full career preparation workflow",
+    "No Free-tier usage locks",
+]
+
+PRO_PLAN_FEATURES = [
+    "All Pro features",
+    "Unlimited resume analysis",
+    "Unlimited JD Match",
+    "AI Resume Studio",
+    "Career roadmaps",
+    "Full Interview Coach",
+    "AI Career Assistant",
+]
+
+
+def plan_card(label, status, value, note, features, list_title="", tone=""):
+    """HTML for one plan card. label, status, value and note are trusted
+    page copy or pill() output; check_list escapes the features."""
+    heading = (
+        f'<div class="cl-card-title">{list_title}</div>'
+        if list_title else ""
+    )
+    return (
+        f'<div class="cl-card {tone}">'
+        '<div class="cl-stack">'
+        f'<div class="cl-row">{label}{status}</div>'
+        f'<div class="cl-stat-value">{value}</div>'
+        f'<div class="cl-card-body">{note}</div>'
+        "</div>"
+        '<hr class="cl-divider">'
+        f"{heading}{check_list(features)}"
+        "</div>"
+    )
+
+
+page_header(
+    "Plans",
+    "Start free, explore CareerLens, and upgrade only when you need "
+    "unlimited access to the complete toolkit.",
 )
 
 
@@ -34,12 +114,14 @@ if (
     not st.session_state.get("authenticated")
     or not st.session_state.get("user")
 ):
-    st.warning(
-        "Please sign in to view CareerLens plans."
+    notice(
+        "Sign in required",
+        "Please sign in to view CareerLens plans.",
+        tone="warning",
     )
 
     if st.button(
-        "Sign In →",
+        "Sign in",
         type="primary",
     ):
         st.switch_page(
@@ -76,122 +158,56 @@ is_pro = (
 
 
 # ============================================================
-# STYLE
+# CURRENT PLAN
 # ============================================================
 
-st.markdown(
-    """
-    <style>
-
-    .block-container {
-        max-width: 1250px;
-        padding-top: 2.5rem;
-        padding-bottom: 4rem;
-    }
-
-    h1, h2, h3 {
-        letter-spacing: -0.035em;
-    }
-
-    div.stButton > button {
-        min-height: 48px;
-        border-radius: 12px;
-        font-weight: 700;
-    }
-
-    button[kind="primary"] {
-        background: linear-gradient(
-            135deg,
-            #4f46e5,
-            #7c3aed
-        ) !important;
-
-        color: white !important;
-        border: none !important;
-    }
-
-    [data-testid="stVerticalBlockBorderWrapper"] {
-        border-radius: 18px !important;
-    }
-
-    </style>
-    """,
-    unsafe_allow_html=True,
+status_col, nav_col = st.columns(
+    [4, 1],
+    vertical_alignment="center",
 )
 
-
-# ============================================================
-# HEADER
-# ============================================================
-
-header_left, header_right = st.columns(
-    [5, 1]
-)
-
-with header_left:
-
-    st.caption(
-        "CAREERLENS PLANS"
-    )
-
-    st.title(
-        "Choose the plan that fits your career journey."
-    )
-
-    st.write(
-        "Start free, explore CareerLens, and upgrade only "
-        "when you need unlimited access to the complete toolkit."
-    )
-
-
-with header_right:
+with nav_col:
 
     if st.button(
-        "← Dashboard",
-        use_container_width=True,
+        "Dashboard",
+        icon=":material/arrow_back:",
+        width="stretch",
     ):
         st.switch_page(
             "pages/0_Dashboard.py"
         )
 
 
-# ============================================================
-# CURRENT PLAN
-# ============================================================
+with status_col:
 
-st.write("")
+    if is_pro:
 
-if is_pro:
+        subscription = get_subscription_status(
+            user["id"]
+        )
 
-    subscription = get_subscription_status(
-        user["id"]
-    )
+        notice(
+            f"You currently have "
+            f"{escape(str(subscription['plan_name']))}",
+            f"{escape(str(subscription['days_remaining']))} days remaining.",
+            tone="success",
+        )
 
-    st.success(
-        f"💎 You currently have "
-        f"{subscription['plan_name']} — "
-        f"{subscription['days_remaining']} days remaining."
-    )
+    else:
 
-else:
-
-    st.info(
-        "🆓 You are currently using CareerLens Free."
-    )
+        notice(
+            "You are currently using CareerLens Free",
+            tone="info",
+        )
 
 
 # ============================================================
 # FREE VS PRO OVERVIEW
 # ============================================================
 
-st.divider()
-
-st.caption(
-    "CAREERLENS ACCESS"
-)
-
-st.header(
-    "Free vs Pro"
+section_header(
+    "",
+    "Free vs Pro",
 )
 
 
@@ -207,65 +223,31 @@ free_col, pro_col = st.columns(
 
 with free_col:
 
-    with st.container(
-        border=True
-    ):
+    if not is_pro:
 
-        st.caption(
-            "START FREE"
-        )
-
-        st.markdown(
-            "## 🆓 CareerLens Free"
-        )
-
-        st.markdown(
-            "# ₹0"
-        )
-
-        st.write(
-            "Explore CareerLens before upgrading."
-        )
-
-        st.divider()
-
-        st.markdown(
-            """
-### Included
-
-✓ **2 Resume Analyses**
-
-✓ **1 JD Match**
-
-✓ **1 AI Resume Optimization**
-
-✓ **1 Career Roadmap**
-
-✓ **10 Personalized Interview Questions**
-
-✓ **5 AI Career Assistant Messages**
-
-✓ **Basic Skill Intelligence**
-
-✓ **Agent Activity**
-
-✓ **CareerLens User Profile**
-"""
-        )
-
-        st.divider()
-
-        if not is_pro:
-
-            st.success(
-                "✓ Your Current Plan"
+        st.html(
+            plan_card(
+                pill("CareerLens Free", "gray"),
+                pill("Your current plan", "green"),
+                "₹0",
+                "Explore CareerLens before upgrading.",
+                FREE_FEATURES,
+                list_title="Included",
             )
+        )
 
-        else:
+    else:
 
-            st.caption(
-                "CareerLens Free"
+        st.html(
+            plan_card(
+                pill("CareerLens Free", "gray"),
+                "",
+                "₹0",
+                "Explore CareerLens before upgrading.",
+                FREE_FEATURES,
+                list_title="Included",
             )
+        )
 
 
 # ============================================================
@@ -274,77 +256,53 @@ with free_col:
 
 with pro_col:
 
-    with st.container(
-        border=True
-    ):
+    if is_pro:
 
-        st.caption(
-            "COMPLETE CAREER PREPARATION"
-        )
-
-        st.markdown(
-            "## 💎 CareerLens Pro"
-        )
-
-        st.markdown(
-            "# Unlimited Access"
-        )
-
-        st.write(
-            "Unlock every CareerLens service during "
-            "your active Pro subscription."
-        )
-
-        st.divider()
-
-        st.markdown(
-            """
-### Everything in Free, plus
-
-✓ **Unlimited Resume Analysis**
-
-✓ **Unlimited JD Matching**
-
-✓ **Unlimited AI Resume Studio**
-
-✓ **Resume Generation & Downloads**
-
-✓ **Unlimited Career Roadmaps**
-
-✓ **Full 60-Question Interview Coach**
-
-✓ **Unlimited AI Career Assistant**
-
-✓ **Complete Skill Intelligence**
-
-✓ **Full Career Preparation Workflow**
-
-✓ **No Free-Tier Usage Locks**
-"""
-        )
-
-        st.divider()
-
-        if is_pro:
-
-            st.success(
-                "💎 Your Current Plan"
+        st.html(
+            plan_card(
+                pill("CareerLens Pro", "blue"),
+                pill("Your current plan", "green"),
+                "Unlimited access",
+                "Unlock every CareerLens service during "
+                "your active Pro subscription.",
+                PRO_FEATURES,
+                list_title="Everything in Free, plus",
+                tone="cl-card-accent",
             )
+        )
 
-        else:
+    else:
 
-            if st.button(
-                "View Pro Plans →",
-                type="primary",
-                use_container_width=True,
-                key="view_pro_plans",
-            ):
+        st.html(
+            plan_card(
+                pill("CareerLens Pro", "blue"),
+                "",
+                "Unlimited access",
+                "Unlock every CareerLens service during "
+                "your active Pro subscription.",
+                PRO_FEATURES,
+                list_title="Everything in Free, plus",
+                tone="cl-card-accent",
+            )
+        )
 
-                st.session_state[
-                    "show_pro_plans"
-                ] = True
+        # Once pricing is open, the tier buttons below carry the action.
+        if st.button(
+            "View Pro plans",
+            type=(
+                "secondary"
+                if st.session_state.get("show_pro_plans", False)
+                else "primary"
+            ),
+            width="stretch",
+            key="view_pro_plans",
+        ):
 
-                st.rerun()
+            st.session_state[
+                "show_pro_plans"
+            ] = True
+
+            st.rerun()
 
 
 # ============================================================
@@ -359,19 +317,15 @@ if (
     )
 ):
 
-    st.divider()
-
-    st.caption(
-        "CHOOSE YOUR PRO PLAN"
+    st.html(
+        '<hr class="cl-divider">'
     )
 
-    st.header(
-        "CareerLens Pro Pricing"
-    )
-
-    st.write(
+    section_header(
+        "",
+        "CareerLens Pro pricing",
         "All three plans include the same complete CareerLens Pro "
-        "features. Choose how long you want unlimited access."
+        "features. Choose how long you want unlimited access.",
     )
 
 
@@ -387,74 +341,41 @@ if (
 
     with plan1:
 
-        with st.container(
-            border=True
+        st.html(
+            plan_card(
+                '<span class="cl-card-title">1 Month</span>',
+                pill("Flexible", "gray"),
+                "₹149",
+                "30 days of CareerLens Pro",
+                PRO_PLAN_FEATURES + ["30 days access"],
+            )
+        )
+
+        if st.button(
+            "Choose ₹149 plan",
+            width="stretch",
+            key="select_30",
         ):
 
-            st.caption(
-                "FLEXIBLE"
+            st.session_state[
+                "selected_plan"
+            ] = "pro_1_month"
+
+            st.session_state[
+                "selected_plan_name"
+            ] = "CareerLens Pro - 1 Month"
+
+            st.session_state[
+                "selected_plan_price"
+            ] = 149
+
+            st.session_state[
+                "selected_plan_days"
+            ] = 30
+
+            st.switch_page(
+                "pages/10_Payment.py"
             )
-
-            st.markdown(
-                "## 💎 1 Month"
-            )
-
-            st.markdown(
-                "# ₹149"
-            )
-
-            st.caption(
-                "30 days of CareerLens Pro"
-            )
-
-            st.divider()
-
-            st.markdown(
-                """
-✓ All Pro features
-
-✓ Unlimited Resume Analysis
-
-✓ Unlimited JD Match
-
-✓ AI Resume Studio
-
-✓ Career Roadmaps
-
-✓ Full Interview Coach
-
-✓ AI Career Assistant
-
-✓ **30 days access**
-"""
-            )
-
-            if st.button(
-                "Choose ₹149 Plan →",
-                type="primary",
-                use_container_width=True,
-                key="select_30",
-            ):
-
-                st.session_state[
-                    "selected_plan"
-                ] = "pro_1_month"
-
-                st.session_state[
-                    "selected_plan_name"
-                ] = "CareerLens Pro - 1 Month"
-
-                st.session_state[
-                    "selected_plan_price"
-                ] = 149
-
-                st.session_state[
-                    "selected_plan_days"
-                ] = 30
-
-                st.switch_page(
-                    "pages/10_Payment.py"
-                )
 
 
     # --------------------------------------------------------
@@ -463,74 +384,43 @@ if (
 
     with plan2:
 
-        with st.container(
-            border=True
+        st.html(
+            plan_card(
+                '<span class="cl-card-title">2 Months</span>',
+                pill("Popular", "blue"),
+                "₹249",
+                "60 days of CareerLens Pro",
+                PRO_PLAN_FEATURES + ["60 days access"],
+                tone="cl-card-accent",
+            )
+        )
+
+        if st.button(
+            "Choose ₹249 plan",
+            type="primary",
+            width="stretch",
+            key="select_60",
         ):
 
-            st.caption(
-                "POPULAR"
+            st.session_state[
+                "selected_plan"
+            ] = "pro_2_months"
+
+            st.session_state[
+                "selected_plan_name"
+            ] = "CareerLens Pro - 2 Months"
+
+            st.session_state[
+                "selected_plan_price"
+            ] = 249
+
+            st.session_state[
+                "selected_plan_days"
+            ] = 60
+
+            st.switch_page(
+                "pages/10_Payment.py"
             )
-
-            st.markdown(
-                "## 💎 2 Months"
-            )
-
-            st.markdown(
-                "# ₹249"
-            )
-
-            st.caption(
-                "60 days of CareerLens Pro"
-            )
-
-            st.divider()
-
-            st.markdown(
-                """
-✓ All Pro features
-
-✓ Unlimited Resume Analysis
-
-✓ Unlimited JD Match
-
-✓ AI Resume Studio
-
-✓ Career Roadmaps
-
-✓ Full Interview Coach
-
-✓ AI Career Assistant
-
-✓ **60 days access**
-"""
-            )
-
-            if st.button(
-                "Choose ₹249 Plan →",
-                type="primary",
-                use_container_width=True,
-                key="select_60",
-            ):
-
-                st.session_state[
-                    "selected_plan"
-                ] = "pro_2_months"
-
-                st.session_state[
-                    "selected_plan_name"
-                ] = "CareerLens Pro - 2 Months"
-
-                st.session_state[
-                    "selected_plan_price"
-                ] = 249
-
-                st.session_state[
-                    "selected_plan_days"
-                ] = 60
-
-                st.switch_page(
-                    "pages/10_Payment.py"
-                )
 
 
     # --------------------------------------------------------
@@ -539,81 +429,47 @@ if (
 
     with plan3:
 
-        with st.container(
-            border=True
+        st.html(
+            plan_card(
+                '<span class="cl-card-title">3 Months</span>',
+                pill("Best value", "gray"),
+                "₹349",
+                "90 days of CareerLens Pro",
+                PRO_PLAN_FEATURES + ["90 days access"],
+            )
+        )
+
+        if st.button(
+            "Choose ₹349 plan",
+            width="stretch",
+            key="select_90",
         ):
 
-            st.caption(
-                "BEST VALUE"
+            st.session_state[
+                "selected_plan"
+            ] = "pro_3_months"
+
+            st.session_state[
+                "selected_plan_name"
+            ] = "CareerLens Pro - 3 Months"
+
+            st.session_state[
+                "selected_plan_price"
+            ] = 349
+
+            st.session_state[
+                "selected_plan_days"
+            ] = 90
+
+            st.switch_page(
+                "pages/10_Payment.py"
             )
 
-            st.markdown(
-                "## 💎 3 Months"
-            )
-
-            st.markdown(
-                "# ₹349"
-            )
-
-            st.caption(
-                "90 days of CareerLens Pro"
-            )
-
-            st.divider()
-
-            st.markdown(
-                """
-✓ All Pro features
-
-✓ Unlimited Resume Analysis
-
-✓ Unlimited JD Match
-
-✓ AI Resume Studio
-
-✓ Career Roadmaps
-
-✓ Full Interview Coach
-
-✓ AI Career Assistant
-
-✓ **90 days access**
-"""
-            )
-
-            if st.button(
-                "Choose ₹349 Plan →",
-                type="primary",
-                use_container_width=True,
-                key="select_90",
-            ):
-
-                st.session_state[
-                    "selected_plan"
-                ] = "pro_3_months"
-
-                st.session_state[
-                    "selected_plan_name"
-                ] = "CareerLens Pro - 3 Months"
-
-                st.session_state[
-                    "selected_plan_price"
-                ] = 349
-
-                st.session_state[
-                    "selected_plan_days"
-                ] = 90
-
-                st.switch_page(
-                    "pages/10_Payment.py"
-                )
-
-
-    st.write("")
 
     if st.button(
-        "← Hide Pro Plans",
-        use_container_width=True,
+        "Hide Pro plans",
+        icon=":material/expand_less:",
+        width="stretch",
         key="hide_pro_plans",
     ):
 
@@ -628,60 +484,65 @@ if (
 # FEATURE COMPARISON
 # ============================================================
 
-st.divider()
-
-st.caption(
-    "COMPARE ACCESS"
+st.html(
+    '<hr class="cl-divider">'
 )
 
-st.header(
-    "What changes when you upgrade?"
+section_header(
+    "",
+    "What changes when you upgrade?",
 )
 
 
 comparison = [
     (
-        "📄 Resume Analyzer",
+        "Resume Analyzer",
         "2 analyses",
         "Unlimited",
     ),
     (
-        "🎯 JD Match",
+        "JD Match",
         "1 match",
         "Unlimited",
     ),
     (
-        "✨ AI Resume Studio",
+        "AI Resume Studio",
         "1 optimization",
         "Unlimited",
     ),
     (
-        "🗺️ Career Roadmap",
+        "Career Roadmap",
         "1 roadmap",
         "Unlimited",
     ),
     (
-        "🎙️ Interview Coach",
+        "Interview Coach",
         "10 questions",
         "Full 60-question preparation",
     ),
     (
-        "🤖 AI Career Assistant",
+        "AI Career Assistant",
         "5 messages",
         "Unlimited",
     ),
     (
-        "📊 Skill Intelligence",
+        "Skill Intelligence",
         "Basic",
         "Complete",
     ),
     (
-        "🧠 Agent Activity",
+        "Agent Activity",
         "Included",
         "Included",
     ),
 ]
 
+
+comparison_rows = (
+    '<tr><td><strong class="cl-muted cl-small">Feature</strong></td>'
+    '<td><strong class="cl-muted cl-small">Free</strong></td>'
+    '<td><strong class="cl-muted cl-small">Pro</strong></td></tr>'
+)
 
 for (
     feature,
@@ -689,29 +550,17 @@ for (
     pro_access,
 ) in comparison:
 
-    c1, c2, c3 = st.columns(
-        [2, 1.5, 1.5]
+    comparison_rows += (
+        f"<tr><td>{escape(feature)}</td>"
+        f"<td>{escape(free_access)}</td>"
+        f"<td>{escape(pro_access)}</td></tr>"
     )
 
-    with c1:
-
-        st.markdown(
-            f"**{feature}**"
-        )
-
-    with c2:
-
-        st.write(
-            free_access
-        )
-
-    with c3:
-
-        st.write(
-            f"💎 {pro_access}"
-        )
-
-    st.divider()
+st.html(
+    '<div class="cl-card">'
+    f'<table class="cl-kv">{comparison_rows}</table>'
+    "</div>"
+)
 
 
 # ============================================================
@@ -720,12 +569,13 @@ for (
 
 if not is_pro:
 
-    st.caption(
-        "YOUR CURRENT USAGE"
+    st.html(
+        '<hr class="cl-divider">'
     )
 
-    st.header(
-        "Your CareerLens Free credits"
+    section_header(
+        "",
+        "Your CareerLens Free credits",
     )
 
 
@@ -736,27 +586,27 @@ if not is_pro:
 
     features_to_show = [
         (
-            "📄 Resume Analyzer",
+            "Resume Analyzer",
             "resume_analyzer",
         ),
         (
-            "🎯 JD Match",
+            "JD Match",
             "jd_match",
         ),
         (
-            "✨ AI Resume Studio",
+            "AI Resume Studio",
             "resume_studio",
         ),
         (
-            "🗺️ Career Roadmap",
+            "Career Roadmap",
             "career_roadmap",
         ),
         (
-            "🎙️ Interview Coach",
+            "Interview Coach",
             "interview_coach",
         ),
         (
-            "🤖 Career Assistant",
+            "Career Assistant",
             "career_assistant",
         ),
     ]
@@ -780,21 +630,16 @@ if not is_pro:
             index % 3
         ]:
 
-            with st.container(
-                border=True
-            ):
-
-                st.markdown(
-                    f"### {name}"
-                )
-
-                st.metric(
-                    "Remaining",
-                    (
-                        f"{status['remaining']} / "
-                        f"{status['limit']}"
-                    ),
-                )
+            st.html(
+                '<div class="cl-stat">'
+                f'<div class="cl-card-title">{escape(name)}</div>'
+                '<div class="cl-stat-value">'
+                f"{escape(str(status['remaining']))} / "
+                f"{escape(str(status['limit']))}"
+                "</div>"
+                '<div class="cl-stat-label">Remaining</div>'
+                "</div>"
+            )
 
 
 # ============================================================
@@ -803,24 +648,18 @@ if not is_pro:
 
 if not is_pro:
 
-    st.divider()
-
-    st.caption(
-        "CAREERLENS PRO"
+    st.html(
+        '<hr class="cl-divider">'
     )
 
-    st.header(
-        "Prepare without Free-plan limits."
-    )
-
-    st.write(
-        "Choose 30, 60 or 90 days of complete CareerLens Pro access."
+    section_header(
+        "",
+        "Prepare without Free-plan limits",
+        "Choose 30, 60 or 90 days of complete CareerLens Pro access.",
     )
 
     if st.button(
-        "💎 View Pro Pricing",
-        type="primary",
-        use_container_width=True,
+        "View Pro pricing",
         key="bottom_show_plans",
     ):
 

@@ -1,10 +1,12 @@
 """
-CareerLens AI — Authentication
+CareerLens AI - Authentication
 Native Streamlit Sign In / Sign Up experience.
 """
 
 import os
 import sys
+from html import escape
+
 import streamlit as st
 
 sys.path.insert(
@@ -14,7 +16,7 @@ sys.path.insert(
 
 st.set_page_config(
     page_title="Sign In | CareerLens AI",
-    page_icon="🎯",
+    page_icon=":material/login:",
     layout="wide",
     initial_sidebar_state="collapsed",
 )
@@ -23,6 +25,16 @@ from core.auth_service import (
     create_user,
     authenticate_user,
 )
+from core.ui_components import (
+    LOGO_MARK,
+    check_list,
+    icon,
+    inject_css,
+    pill,
+    section_header,
+)
+
+inject_css("auth")
 
 
 # ============================================================
@@ -34,64 +46,6 @@ if "authenticated" not in st.session_state:
 
 if "user" not in st.session_state:
     st.session_state.user = None
-
-
-# ============================================================
-# STYLE
-# ============================================================
-
-st.markdown(
-    """
-<style>
-
-[data-testid="stSidebar"] {
-    display: none !important;
-}
-
-[data-testid="stSidebarCollapsedControl"] {
-    display: none !important;
-}
-
-.block-container {
-    max-width: 1150px !important;
-    padding-top: 4.5rem !important;
-    padding-bottom: 4rem !important;
-}
-
-h1, h2, h3 {
-    letter-spacing: -0.035em !important;
-}
-
-div.stButton > button {
-    min-height: 46px !important;
-    border-radius: 11px !important;
-    font-weight: 700 !important;
-}
-
-button[kind="primary"] {
-    background: linear-gradient(
-        135deg,
-        #4f46e5,
-        #7c3aed
-    ) !important;
-
-    border: none !important;
-    color: white !important;
-
-    box-shadow:
-        0 7px 20px
-        rgba(79,70,229,0.20) !important;
-}
-
-[data-testid="stVerticalBlockBorderWrapper"] {
-    border-radius: 20px !important;
-    border-color: #e2e8f0 !important;
-}
-
-</style>
-""",
-    unsafe_allow_html=True,
-)
 
 
 # ============================================================
@@ -113,51 +67,54 @@ if (
 
         with st.container(border=True):
 
-            st.success(
-                "✓ Signed in successfully"
-            )
-
-            st.markdown(
-                f"# 👋 Welcome, {user['name']}"
-            )
-
-            st.write(
+            st.html(
+                '<div class="cl-section-head">'
+                '<div class="cl-row">'
+                f'<h2 class="cl-section-title cl-wrap">Welcome, {escape(str(user["name"]))}</h2>'
+                f'{pill("Signed in", "green")}'
+                '</div>'
+                '<p class="cl-section-subtitle">'
                 "You're already signed in to CareerLens AI."
-            )
-
-            st.metric(
-                "Current Plan",
-                user.get("plan", "Free"),
+                '</p>'
+                '</div>'
+                '<table class="cl-kv"><tr><td>Current plan</td>'
+                f'<td>{pill(user.get("plan", "Free"), "blue")}</td></tr></table>'
             )
 
             if st.button(
-                "🚀 Open CareerLens Dashboard",
+                "Open dashboard",
                 type="primary",
-                use_container_width=True,
+                width="stretch",
             ):
 
                 st.switch_page(
                     "pages/0_Dashboard.py"
-)
-
-            if st.button(
-                "← Back to Home",
-                use_container_width=True,
-            ):
-
-                st.switch_page(
-                    "app.py"
                 )
 
-            if st.button(
-                "Sign Out",
-                use_container_width=True,
-            ):
+            home_col, sign_out_col = st.columns(2)
 
-                st.session_state.authenticated = False
-                st.session_state.user = None
+            with home_col:
 
-                st.rerun()
+                if st.button(
+                    "Back to home",
+                    width="stretch",
+                ):
+
+                    st.switch_page(
+                        "app.py"
+                    )
+
+            with sign_out_col:
+
+                if st.button(
+                    "Sign out",
+                    width="stretch",
+                ):
+
+                    st.session_state.authenticated = False
+                    st.session_state.user = None
+
+                    st.rerun()
 
     st.stop()
 
@@ -166,26 +123,22 @@ if (
 # TOP BRAND
 # ============================================================
 
-brand_col, home_space, home_col = st.columns(
-    [3, 5, 1.4],
+# A horizontal container keeps the brand and the button on one row on
+# phones too (columns would stack them).
+with st.container(
+    horizontal=True,
+    horizontal_alignment="distribute",
     vertical_alignment="center",
-)
+):
 
-with brand_col:
-
-    st.markdown(
-        "## 🎯 CareerLens AI"
+    st.html(
+        f'<div class="cl-auth-brand">{LOGO_MARK}CareerLens AI</div>',
+        width="content",
     )
-
-    st.caption(
-        "CAREER INTELLIGENCE PLATFORM"
-    )
-
-with home_col:
 
     if st.button(
-        "← Back Home",
-        use_container_width=True,
+        "Back to home",
+        width="content",
     ):
 
         st.switch_page(
@@ -193,107 +146,38 @@ with home_col:
         )
 
 
-st.divider()
+st.html('<hr class="cl-divider">')
 
 
 # ============================================================
 # MAIN AUTH LAYOUT
+# One centred column: the account card, then what the free
+# plan includes.
 # ============================================================
 
-left, right = st.columns(
-    [1, 1],
-    gap="large",
-    vertical_alignment="center",
+left, center, right = st.columns(
+    [1, 2, 1],
 )
 
 
 # ============================================================
-# LEFT — PRODUCT VALUE
+# LOGIN / SIGNUP
 # ============================================================
 
-with left:
-
-    st.caption(
-        "YOUR CAREER. ONE INTELLIGENT WORKSPACE."
-    )
-
-    st.title(
-        "Turn your profile into a career strategy."
-    )
-
-    st.write(
-        """
-Create your CareerLens account to save your career context,
-understand your market position and access personalized
-career-development tools.
-"""
-    )
-
-    st.write("")
+with center:
 
     with st.container(border=True):
 
-        st.markdown(
-            "### 🎁 Start with CareerLens Free"
-        )
-
-        st.write(
-            "No payment is required to create your account."
-        )
-
-        st.markdown(
-            """
-✓ **2 Resume Analyses**
-
-✓ **Market Fit Score**
-
-✓ **Basic Skill Intelligence**
-
-✓ **1 JD Match Trial**
-
-✓ **CareerLens Profile**
-
-✓ **Agent Activity**
-"""
-        )
-
-
-    with st.container(border=True):
-
-        st.markdown(
-            "### 💎 Upgrade only when you need more"
-        )
-
-        st.write(
-            """
-CareerLens Pro unlocks AI Resume Studio,
-the complete 90-day Career Roadmap,
-60 personalized interview questions,
-full JD matching and the AI Career Assistant.
-"""
-        )
-
-
-# ============================================================
-# RIGHT — LOGIN / SIGNUP
-# ============================================================
-
-with right:
-
-    with st.container(border=True):
-
-        st.markdown(
-            "## Welcome to CareerLens"
-        )
-
-        st.caption(
-            "Sign in or create your free account."
+        section_header(
+            "",
+            "Welcome to CareerLens",
+            "Sign in or create your free account.",
         )
 
         sign_in_tab, create_tab = st.tabs(
             [
-                "🔐 Sign In",
-                "✨ Create Free Account",
+                "Sign in",
+                "Create free account",
             ]
         )
 
@@ -304,14 +188,8 @@ with right:
 
         with sign_in_tab:
 
-            st.write("")
-
-            st.markdown(
-                "### Sign in to your account"
-            )
-
             login_email = st.text_input(
-                "Email Address",
+                "Email address",
                 placeholder="you@example.com",
                 key="auth_login_email",
             )
@@ -323,12 +201,10 @@ with right:
                 key="auth_login_password",
             )
 
-            st.write("")
-
             if st.button(
-                "Sign In →",
+                "Sign in",
                 type="primary",
-                use_container_width=True,
+                width="stretch",
                 key="auth_login_button",
             ):
 
@@ -370,8 +246,9 @@ with right:
                         )
 
 
-            st.caption(
-                "🔒 Your password is securely verified."
+            st.html(
+                f'<div class="cl-muted cl-small">{icon("lock", 14)} '
+                "Your password is securely verified.</div>"
             )
 
 
@@ -381,48 +258,40 @@ with right:
 
         with create_tab:
 
-            st.write("")
-
-            st.markdown(
-                "### Create your free account"
-            )
-
-            st.caption(
-                "Start with free CareerLens access. No payment required."
-            )
-
             signup_name = st.text_input(
-                "Full Name",
+                "Full name",
                 placeholder="Enter your full name",
                 key="auth_signup_name",
             )
 
             signup_email = st.text_input(
-                "Email Address",
+                "Email address",
                 placeholder="you@example.com",
                 key="auth_signup_email",
             )
 
             signup_password = st.text_input(
-                "Create Password",
+                "Create password",
                 type="password",
                 placeholder="Minimum 6 characters",
                 key="auth_signup_password",
             )
 
+            st.html(
+                '<div class="cl-muted cl-small">Use at least 6 characters.</div>'
+            )
+
             confirm_password = st.text_input(
-                "Confirm Password",
+                "Confirm password",
                 type="password",
                 placeholder="Re-enter your password",
                 key="auth_confirm_password",
             )
 
-            st.write("")
-
             if st.button(
-                "Create My Free Account →",
+                "Create my free account",
                 type="primary",
-                use_container_width=True,
+                width="stretch",
                 key="auth_signup_button",
             ):
 
@@ -471,7 +340,7 @@ with right:
                     if success:
 
                         st.success(
-                            "🎉 Your CareerLens account has been created!"
+                            "Your CareerLens account has been created."
                         )
 
                         st.info(
@@ -486,26 +355,34 @@ with right:
                         )
 
 
-# ============================================================
-# SECURITY / PLAN NOTE
-# ============================================================
+            st.html(
+                f'<div class="cl-muted cl-small">{icon("lock", 14)} '
+                "Secure password hashing.</div>"
+            )
 
-st.write("")
-st.divider()
 
-note1, note2, note3 = st.columns(3)
+    # ========================================================
+    # WHAT THE FREE PLAN INCLUDES
+    # One st.html so the heading sits with its list.
+    # ========================================================
 
-with note1:
-    st.caption(
-        "🔒 Secure password hashing"
-    )
-
-with note2:
-    st.caption(
-        "🎁 Free account available"
-    )
-
-with note3:
-    st.caption(
-        "💎 Upgrade only when needed"
+    st.html(
+        '<div class="cl-section-head">'
+        '<h2 class="cl-section-title">Start with CareerLens Free</h2>'
+        '<p class="cl-section-subtitle">No payment is required to create your account.</p>'
+        '</div>'
+        + check_list(
+            [
+                "2 Resume Analyses",
+                "Market Fit Score",
+                "Basic Skill Intelligence",
+                "1 JD Match Trial",
+                "CareerLens Profile",
+                "Agent Activity",
+            ]
+        )
+        + '<div class="cl-note"><strong>Upgrade only when you need more.</strong> '
+        "CareerLens Pro unlocks AI Resume Studio, the complete 90-day Career Roadmap, "
+        "60 personalized interview questions, full JD matching and the AI Career Assistant."
+        "</div>"
     )
