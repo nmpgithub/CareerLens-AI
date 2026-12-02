@@ -12,6 +12,7 @@ Admin can:
 
 import os
 import sys
+from html import escape
 import streamlit as st
 import pandas as pd
 from dotenv import load_dotenv
@@ -27,9 +28,9 @@ sys.path.insert(
 
 st.set_page_config(
     page_title="Admin | CareerLens AI",
-    page_icon="🛡️",
+    page_icon=":material/admin_panel_settings:",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="auto",
 )
 
 from core.payment_service import (
@@ -37,6 +38,26 @@ from core.payment_service import (
     approve_payment,
     reject_payment,
     get_payment_stats,
+)
+
+from core.ui_components import (
+    inject_css,
+    sidebar_branding,
+    page_header,
+    section_header,
+    empty_state,
+    pill,
+    CHART,
+)
+
+
+inject_css()
+sidebar_branding()
+
+page_header(
+    "Admin",
+    "Review CareerLens Pro payments and manage "
+    "subscription activation.",
 )
 
 
@@ -55,99 +76,68 @@ if not st.session_state.get(
     False,
 ):
 
-    st.title("🛡️ CareerLens Admin")
-
-    st.write(
-        "Sign in to manage CareerLens payment requests."
+    gate_col, _ = st.columns(
+        [1, 1.4]
     )
 
-    admin_password = st.text_input(
-        "Admin Password",
-        type="password",
-        placeholder="Enter admin password",
-    )
+    with gate_col:
 
-    if st.button(
-        "Login as Admin →",
-        type="primary",
-    ):
+        with st.container(
+            border=True
+        ):
 
-        if admin_password == ADMIN_PASSWORD:
-
-            st.session_state[
-                "admin_authenticated"
-            ] = True
-
-            st.rerun()
-
-        else:
-
-            st.error(
-                "Incorrect admin password."
+            st.html(
+                '<div class="cl-card-title">Admin sign in</div>'
+                '<div class="cl-card-body">Sign in to manage '
+                'CareerLens payment requests.</div>'
             )
 
+            admin_password = st.text_input(
+                "Admin Password",
+                type="password",
+                placeholder="Enter admin password",
+            )
+
+            if st.button(
+                "Login as Admin →",
+                type="primary",
+            ):
+
+                if admin_password == ADMIN_PASSWORD:
+
+                    st.session_state[
+                        "admin_authenticated"
+                    ] = True
+
+                    st.rerun()
+
+                else:
+
+                    st.error(
+                        "Incorrect admin password."
+                    )
+
     st.stop()
-
-
-# ============================================================
-# STYLE
-# ============================================================
-
-st.markdown(
-    """
-    <style>
-
-    .block-container {
-        max-width: 1350px;
-        padding-top: 2rem;
-        padding-bottom: 4rem;
-    }
-
-    h1, h2, h3 {
-        letter-spacing: -0.035em;
-    }
-
-    div.stButton > button {
-        min-height: 44px;
-        border-radius: 10px;
-        font-weight: 700;
-    }
-
-    [data-testid="stVerticalBlockBorderWrapper"] {
-        border-radius: 16px !important;
-    }
-
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
 
 
 # ============================================================
 # HEADER
 # ============================================================
 
-header_left, header_right = st.columns(
-    [5, 1]
+overview_left, overview_right = st.columns(
+    [5, 1],
+    vertical_alignment="center",
 )
 
-with header_left:
+with overview_left:
 
-    st.caption(
-        "CAREERLENS ADMIN"
-    )
-
-    st.title(
-        "Payment Verification Dashboard"
-    )
-
-    st.write(
-        "Review CareerLens Pro payments and "
-        "manage subscription activation."
+    section_header(
+        "",
+        "Overview",
     )
 
 
-with header_right:
+with overview_right:
 
     if st.button(
         "Sign Out",
@@ -168,20 +158,13 @@ with header_right:
 stats = get_payment_stats()
 
 
-st.divider()
-
-st.caption(
-    "PAYMENT OVERVIEW"
-)
-
-
 s1, s2, s3, s4, s5 = st.columns(
     5
 )
 
 
 s1.metric(
-    "Total Requests",
+    "Total requests",
     stats["total"],
 )
 
@@ -201,7 +184,7 @@ s4.metric(
 )
 
 s5.metric(
-    "Approved Revenue",
+    "Approved revenue",
     f"₹{stats['revenue']}",
 )
 
@@ -212,35 +195,37 @@ s5.metric(
 
 st.divider()
 
-st.caption(
-    "ACTION REQUIRED"
-)
-
-st.header(
-    "Pending Payment Requests"
-)
-
 
 pending_payments = get_all_payment_requests(
     status="Pending"
 )
 
+pending_count = len(pending_payments)
+
+
+section_header(
+    "",
+    "Pending payment requests",
+    (
+        f"{pending_count} "
+        f"{'payment requires' if pending_count == 1 else 'payments require'} "
+        "verification."
+    )
+    if pending_payments
+    else "",
+)
+
 
 if not pending_payments:
 
-    st.success(
-        "✅ No pending payments right now."
+    empty_state(
+        "check-circle",
+        "No pending payments right now",
+        "Payments that users submit for verification appear here.",
     )
 
 
 else:
-
-    st.info(
-        f"{len(pending_payments)} payment "
-        f"{'requires' if len(pending_payments) == 1 else 'require'} "
-        "verification."
-    )
-
 
     for payment in pending_payments:
 
@@ -248,57 +233,19 @@ else:
             border=True
         ):
 
-            top1, top2, top3 = st.columns(
-                [2, 1, 1]
+            # -----------------------------------------------
+            # USER AND AMOUNT
+            # -----------------------------------------------
+
+            st.html(
+                '<div class="cl-row">'
+                '<div class="cl-wrap">'
+                f'<div class="cl-card-title">{escape(str(payment["user_name"]))}</div>'
+                f'<div class="cl-muted cl-small">{escape(str(payment["user_email"]))}</div>'
+                '</div>'
+                f'<div class="cl-stat-value">₹{escape(str(payment["amount"]))}</div>'
+                '</div>'
             )
-
-
-            # -----------------------------------------------
-            # USER
-            # -----------------------------------------------
-
-            with top1:
-
-                st.markdown(
-                    f"### 👤 {payment['user_name']}"
-                )
-
-                st.write(
-                    payment["user_email"]
-                )
-
-
-            # -----------------------------------------------
-            # AMOUNT
-            # -----------------------------------------------
-
-            with top2:
-
-                st.caption(
-                    "AMOUNT"
-                )
-
-                st.markdown(
-                    f"## ₹{payment['amount']}"
-                )
-
-
-            # -----------------------------------------------
-            # STATUS
-            # -----------------------------------------------
-
-            with top3:
-
-                st.caption(
-                    "STATUS"
-                )
-
-                st.warning(
-                    "⏳ Pending"
-                )
-
-
-            st.divider()
 
 
             d1, d2, d3 = st.columns(
@@ -308,31 +255,21 @@ else:
 
             with d1:
 
-                st.caption(
-                    "PLAN"
-                )
-
-                st.markdown(
-                    f"**{payment['plan_name']}**"
+                st.html(
+                    '<div class="cl-muted cl-small">Plan</div>'
+                    f'<div class="cl-text"><strong>{escape(str(payment["plan_name"]))}</strong></div>'
                 )
 
 
             with d2:
 
-                st.caption(
-                    "VALIDITY"
-                )
-
-                st.markdown(
-                    f"**{payment['validity_days']} Days**"
+                st.html(
+                    '<div class="cl-muted cl-small">Validity</div>'
+                    f'<div class="cl-text"><strong>{escape(str(payment["validity_days"]))} days</strong></div>'
                 )
 
 
             with d3:
-
-                st.caption(
-                    "SUBMITTED"
-                )
 
                 submitted = payment.get(
                     "submitted_at",
@@ -346,22 +283,15 @@ else:
                         .replace("T", " ")
                     )
 
-                st.markdown(
-                    f"**{submitted}**"
+                st.html(
+                    '<div class="cl-muted cl-small">Submitted</div>'
+                    f'<div class="cl-text"><strong>{escape(str(submitted))}</strong></div>'
                 )
-
-
-            st.write("")
 
 
             # -----------------------------------------------
             # PAYMENT DETAILS
             # -----------------------------------------------
-
-            st.caption(
-                "PAYMENT DETAILS"
-            )
-
 
             p1, p2 = st.columns(
                 2
@@ -401,7 +331,7 @@ else:
             # -----------------------------------------------
 
             admin_note = st.text_area(
-                "Admin Note (optional)",
+                "Admin note (optional)",
                 placeholder=(
                     "Add verification note..."
                 ),
@@ -424,8 +354,8 @@ else:
 
                 if st.button(
                     (
-                        f"✅ Approve & Activate "
-                        f"{payment['validity_days']}-Day Pro"
+                        f"Approve and activate "
+                        f"{payment['validity_days']}-day Pro"
                     ),
                     type="primary",
                     use_container_width=True,
@@ -443,7 +373,7 @@ else:
                     if success:
 
                         st.success(
-                            "💎 Payment approved!"
+                            "Payment approved."
                         )
 
                         st.success(
@@ -464,7 +394,7 @@ else:
             with reject_col:
 
                 if st.button(
-                    "❌ Reject Payment",
+                    "Reject payment",
                     use_container_width=True,
                     key=(
                         f"reject_{payment['id']}"
@@ -497,12 +427,10 @@ else:
 
 st.divider()
 
-st.caption("REVENUE ANALYTICS")
-
-st.header("💰 CareerLens Revenue Dashboard")
-
-st.write(
-    "Revenue analytics based on approved CareerLens Pro payments."
+section_header(
+    "",
+    "Revenue",
+    "Revenue analytics based on approved CareerLens Pro payments.",
 )
 
 # Get payment records
@@ -581,26 +509,21 @@ three_month_revenue = sum(
 # MAIN REVENUE METRICS
 # ============================================================
 
-r1, r2, r3, r4 = st.columns(4)
+r1, r2, r3 = st.columns(3)
 
 r1.metric(
-    "💰 Total Revenue",
+    "Total revenue",
     f"₹{total_revenue}",
 )
 
 r2.metric(
-    "✅ Successful Sales",
+    "Successful sales",
     total_sales,
 )
 
 r3.metric(
-    "⏳ Pending Revenue",
+    "Pending revenue",
     f"₹{pending_revenue}",
-)
-
-r4.metric(
-    "💎 Pro Purchases",
-    total_sales,
 )
 
 
@@ -608,85 +531,28 @@ r4.metric(
 # PLAN PERFORMANCE
 # ============================================================
 
-st.write("")
+st.html(
+    '<div class="cl-card-title">Plan performance</div>'
+)
 
-st.subheader("Plan Performance")
-
-plan1, plan2, plan3 = st.columns(3)
-
-
-with plan1:
-
-    with st.container(border=True):
-
-        st.markdown("### 💎 1 Month")
-
-        st.markdown("## ₹149")
-
-        st.metric(
-            "Plans Sold",
-            len(one_month_sales),
-        )
-
-        st.metric(
-            "Revenue",
-            f"₹{one_month_revenue}",
-        )
-
-
-with plan2:
-
-    with st.container(border=True):
-
-        st.markdown("### 💎 2 Months")
-
-        st.markdown("## ₹249")
-
-        st.metric(
-            "Plans Sold",
-            len(two_month_sales),
-        )
-
-        st.metric(
-            "Revenue",
-            f"₹{two_month_revenue}",
-        )
-
-
-with plan3:
-
-    with st.container(border=True):
-
-        st.markdown("### 💎 3 Months")
-
-        st.markdown("## ₹349")
-
-        st.metric(
-            "Plans Sold",
-            len(three_month_sales),
-        )
-
-        st.metric(
-            "Revenue",
-            f"₹{three_month_revenue}",
-        )
-
-
-# ============================================================
-# REVENUE BY PLAN CHART
-# ============================================================
-
-st.write("")
-
-st.subheader("Revenue by Plan")
-
-
-revenue_chart_df = pd.DataFrame(
+plan_performance_df = pd.DataFrame(
     {
         "Plan": [
             "1 Month",
             "2 Months",
             "3 Months",
+        ],
+
+        "Price": [
+            149,
+            249,
+            349,
+        ],
+
+        "Plans sold": [
+            len(one_month_sales),
+            len(two_month_sales),
+            len(three_month_sales),
         ],
 
         "Revenue": [
@@ -697,60 +563,108 @@ revenue_chart_df = pd.DataFrame(
     }
 )
 
-
-st.bar_chart(
-    revenue_chart_df,
-    x="Plan",
-    y="Revenue",
+st.dataframe(
+    plan_performance_df,
+    hide_index=True,
+    use_container_width=True,
+    column_config={
+        "Price": st.column_config.NumberColumn(format="₹%d"),
+        "Revenue": st.column_config.NumberColumn(format="₹%d"),
+    },
 )
+
+
+chart_left, chart_right = st.columns(
+    2,
+    gap="large",
+)
+
+
+# ============================================================
+# REVENUE BY PLAN CHART
+# ============================================================
+
+with chart_left:
+
+    st.html(
+        '<div class="cl-card-title">Revenue by plan</div>'
+    )
+
+
+    revenue_chart_df = pd.DataFrame(
+        {
+            "Plan": [
+                "1 Month",
+                "2 Months",
+                "3 Months",
+            ],
+
+            "Revenue": [
+                one_month_revenue,
+                two_month_revenue,
+                three_month_revenue,
+            ],
+        }
+    )
+
+
+    st.bar_chart(
+        revenue_chart_df,
+        x="Plan",
+        y="Revenue",
+        color=CHART["blue"],
+    )
 
 
 # ============================================================
 # SALES BY PLAN CHART
 # ============================================================
 
-st.write("")
+with chart_right:
 
-st.subheader("Plan Sales")
-
-
-sales_chart_df = pd.DataFrame(
-    {
-        "Plan": [
-            "1 Month",
-            "2 Months",
-            "3 Months",
-        ],
-
-        "Sales": [
-            len(one_month_sales),
-            len(two_month_sales),
-            len(three_month_sales),
-        ],
-    }
-)
+    st.html(
+        '<div class="cl-card-title">Plan sales</div>'
+    )
 
 
-st.bar_chart(
-    sales_chart_df,
-    x="Plan",
-    y="Sales",
-)
+    sales_chart_df = pd.DataFrame(
+        {
+            "Plan": [
+                "1 Month",
+                "2 Months",
+                "3 Months",
+            ],
+
+            "Sales": [
+                len(one_month_sales),
+                len(two_month_sales),
+                len(three_month_sales),
+            ],
+        }
+    )
+
+
+    st.bar_chart(
+        sales_chart_df,
+        x="Plan",
+        y="Sales",
+        color=CHART["blue"],
+    )
 
 
 # ============================================================
 # RECENT APPROVED TRANSACTIONS
 # ============================================================
 
-st.write("")
-
-st.subheader("Recent Revenue Transactions")
+st.html(
+    '<div class="cl-card-title">Recent revenue transactions</div>'
+)
 
 
 if not revenue_approved:
 
-    st.info(
-        "No approved revenue transactions yet."
+    st.html(
+        '<p class="cl-muted">No approved revenue transactions yet.</p>'
     )
 
 else:
@@ -804,12 +718,9 @@ else:
 
 st.divider()
 
-st.caption(
-    "PAYMENT HISTORY"
-)
-
-st.header(
-    "All Payment Requests"
+section_header(
+    "",
+    "All payment requests",
 )
 
 
@@ -818,8 +729,10 @@ all_payments = get_all_payment_requests()
 
 if not all_payments:
 
-    st.info(
-        "No CareerLens payments have been submitted yet."
+    empty_state(
+        "inbox",
+        "No payments yet",
+        "No CareerLens payments have been submitted yet.",
     )
 
 
@@ -902,6 +815,9 @@ else:
         payment_df,
         hide_index=True,
         use_container_width=True,
+        column_config={
+            "Admin Note": st.column_config.TextColumn("Admin note"),
+        },
     )
 
 
@@ -916,19 +832,16 @@ approved_payments = get_all_payment_requests(
 )
 
 
-st.caption(
-    "SUBSCRIPTIONS"
-)
-
-st.header(
-    "Approved Pro Purchases"
+section_header(
+    "",
+    "Approved Pro purchases",
 )
 
 
 if not approved_payments:
 
-    st.info(
-        "No Pro payments have been approved yet."
+    st.html(
+        '<p class="cl-muted">No Pro payments have been approved yet.</p>'
     )
 
 
@@ -947,58 +860,34 @@ else:
 
             with c1:
 
-                st.caption(
-                    "USER"
-                )
-
-                st.markdown(
-                    f"**{payment['user_name']}**"
-                )
-
-                st.caption(
-                    payment["user_email"]
+                st.html(
+                    '<div class="cl-wrap">'
+                    '<div class="cl-muted cl-small">User</div>'
+                    f'<div class="cl-text"><strong>{escape(str(payment["user_name"]))}</strong></div>'
+                    f'<div class="cl-muted cl-small">{escape(str(payment["user_email"]))}</div>'
+                    '</div>'
                 )
 
 
             with c2:
 
-                st.caption(
-                    "PLAN"
-                )
-
-                st.markdown(
-                    f"**{payment['plan_name']}**"
+                st.html(
+                    '<div class="cl-muted cl-small">Plan</div>'
+                    f'<div class="cl-text"><strong>{escape(str(payment["plan_name"]))}</strong></div>'
                 )
 
 
             with c3:
 
-                st.caption(
-                    "PAYMENT"
-                )
-
-                st.markdown(
-                    f"**₹{payment['amount']}**"
+                st.html(
+                    '<div class="cl-muted cl-small">Payment</div>'
+                    f'<div class="cl-text"><strong>₹{escape(str(payment["amount"]))}</strong></div>'
                 )
 
 
             with c4:
 
-                st.caption(
-                    "STATUS"
+                st.html(
+                    '<div class="cl-muted cl-small">Status</div>'
+                    f'<div>{pill("Approved", "green")}</div>'
                 )
-
-                st.success(
-                    "Approved"
-                )
-
-
-# ============================================================
-# ADMIN NOTE
-# ============================================================
-
-st.divider()
-
-st.caption(
-    "CareerLens Admin · Payment Verification"
-)

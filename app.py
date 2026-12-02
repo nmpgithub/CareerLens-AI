@@ -1,6 +1,9 @@
 """
-CareerLens AI — Premium Public Landing Page
-Native Streamlit implementation.
+CareerLens AI — public landing page.
+
+Layout and styles come from core/ui_components.py (inject_css("landing")).
+Widget keys, session-state names and page targets are part of the app's
+behaviour: keep them unchanged when editing the copy or layout.
 """
 
 import os
@@ -15,12 +18,13 @@ sys.path.insert(0, os.path.dirname(__file__))
 
 st.set_page_config(
     page_title="CareerLens AI | Career Intelligence Platform",
-    page_icon="🎯",
+    page_icon=":material/center_focus_strong:",
     layout="wide",
     initial_sidebar_state="collapsed",
 )
 
 from core.extended_roles import SUPPORTED_ROLES
+from core.ui_components import LOGO_MARK, icon, inject_css, pill
 
 
 # ============================================================
@@ -34,1131 +38,542 @@ if "user" not in st.session_state:
     st.session_state.user = None
 
 
+inject_css("landing")
+
+
 # ============================================================
-# CAREERLENS LANDING PAGE DESIGN
+# CONTENT
+# Product facts mirror core/auth_service.py (FREE_LIMITS, PRO_PLANS)
+# and the Plans page.
 # ============================================================
 
-st.markdown(
-    """
-<style>
+STEPS = [
+    ("Upload", "Upload your resume and pick the role you are aiming for."),
+    ("Analyse", "CareerLens scores your market fit and sorts your skills into matched and missing."),
+    ("Improve", "Rework your resume, close the priority gaps and build evidence through projects."),
+    ("Prepare", "Follow your roadmap and practise interview questions written from your profile."),
+]
 
-/* ---------------------------------------------------------
-   PAGE
---------------------------------------------------------- */
+TOOLS = [
+    ("file-text", "Resume Analyzer",
+     "Extracts your skills and experience and scores your fit for the role.",
+     "2 analyses free, unlimited on Pro", False),
+    ("bar-chart", "Skill Intelligence",
+     "Shows which skills the role asks for most and where you fall short.",
+     "Included free", True),
+    ("target", "JD Match",
+     "Compares your profile with a job description and lists the missing requirements.",
+     "1 match free, unlimited on Pro", False),
+    ("pen", "AI Resume Studio",
+     "Writes role-targeted resume versions grounded in your real experience.",
+     "1 version free, unlimited on Pro", False),
+    ("map", "Career Roadmap",
+     "Builds a 30/60/90-day plan of skills, projects and evidence to collect.",
+     "1 roadmap free, unlimited on Pro", False),
+    ("mic", "Interview Coach",
+     "Prepares 60 interview questions across six categories, written from your profile.",
+     "10 questions free, all 60 on Pro", False),
+    ("message", "AI Career Assistant",
+     "Answers career questions using your resume, fit score, gaps and roadmap.",
+     "5 messages free, unlimited on Pro", False),
+    ("activity", "Agent Activity",
+     "Shows each specialist agent's step as it works through your request.",
+     "Included free", True),
+]
 
-[data-testid="stSidebar"] {
-    display: none !important;
-}
+FREE_FEATURES = [
+    "2 resume analyses",
+    "1 JD match",
+    "1 AI resume optimisation",
+    "1 career roadmap",
+    "10 personalised interview questions",
+    "5 AI Career Assistant messages",
+    "Basic Skill Intelligence and Agent Activity",
+]
 
-[data-testid="stSidebarCollapsedControl"] {
-    display: none !important;
-}
+PRO_FEATURES = [
+    "Unlimited resume analysis and JD matching",
+    "AI Resume Studio with resume downloads",
+    "Detailed 30/60/90-day career roadmaps",
+    "All 60 personalised interview questions",
+    "Unlimited AI Career Assistant",
+    "Complete Skill Intelligence",
+]
 
-/* IMPORTANT: prevents top content from being cut */
-.block-container {
-    max-width: 1280px !important;
-    padding-top: 4.5rem !important;
-    padding-bottom: 4rem !important;
-    padding-left: 2.5rem !important;
-    padding-right: 2.5rem !important;
-}
+AGENTS = [
+    ("bot", "Coordinator"),
+    ("file-text", "Resume Intelligence"),
+    ("bar-chart", "Market Intelligence"),
+    ("target", "JD Match"),
+    ("pen", "Resume Optimisation"),
+    ("map", "Career Roadmap"),
+    ("mic", "Interview Coach"),
+    ("shield", "Verification"),
+]
 
-/* Keep Streamlit header clean */
-header[data-testid="stHeader"] {
-    background: rgba(255,255,255,0.95);
-}
 
-/* ---------------------------------------------------------
-   TYPOGRAPHY
---------------------------------------------------------- */
-
-h1 {
-    font-size: 3.4rem !important;
-    line-height: 1.08 !important;
-    letter-spacing: -0.055em !important;
-    color: #0f172a !important;
-}
-
-h2 {
-    letter-spacing: -0.035em !important;
-    color: #0f172a !important;
-}
-
-h3 {
-    letter-spacing: -0.02em !important;
-    color: #0f172a !important;
-}
-
-p {
-    line-height: 1.7 !important;
-}
-
-/* ---------------------------------------------------------
-   BUTTONS
---------------------------------------------------------- */
-
-div.stButton > button {
-    border-radius: 11px !important;
-    min-height: 46px !important;
-    font-weight: 700 !important;
-    transition: all 0.18s ease !important;
-}
-
-div.stButton > button:hover {
-    transform: translateY(-1px);
-}
-
-/* PRIMARY = CAREERLENS PURPLE */
-button[kind="primary"] {
-    background: linear-gradient(
-        135deg,
-        #4f46e5,
-        #7c3aed
-    ) !important;
-
-    border: none !important;
-    color: white !important;
-    box-shadow: 0 7px 20px rgba(79,70,229,0.22) !important;
-}
-
-button[kind="primary"]:hover {
-    background: linear-gradient(
-        135deg,
-        #4338ca,
-        #6d28d9
-    ) !important;
-}
-
-/* ---------------------------------------------------------
-   CARDS
---------------------------------------------------------- */
-
-[data-testid="stVerticalBlockBorderWrapper"] {
-    border-radius: 18px !important;
-    border-color: #e2e8f0 !important;
-    background: #ffffff !important;
-    box-shadow: 0 4px 18px rgba(15,23,42,0.04);
-}
-
-/* ---------------------------------------------------------
-   METRICS
---------------------------------------------------------- */
-
-[data-testid="stMetric"] {
-    padding: 0.4rem 0;
-}
-
-[data-testid="stMetricValue"] {
-    color: #0f172a;
-    font-weight: 800;
-}
-
-/* ---------------------------------------------------------
-   INFO / SUCCESS BOXES
---------------------------------------------------------- */
-
-[data-testid="stAlert"] {
-    border-radius: 10px !important;
-}
-
-/* ---------------------------------------------------------
-   MOBILE / SMALLER SCREEN SAFETY
---------------------------------------------------------- */
-
-@media (max-width: 900px) {
-
-    .block-container {
-        padding-top: 4rem !important;
-        padding-left: 1.2rem !important;
-        padding-right: 1.2rem !important;
-    }
-
-    h1 {
-        font-size: 2.5rem !important;
-    }
-}
-
-</style>
-""",
-    unsafe_allow_html=True,
-)
+def check_list(items):
+    rows = "".join(f"<li>{icon('check', 18, 2)}<span>{item}</span></li>" for item in items)
+    return f'<ul class="lp-list">{rows}</ul>'
 
 
 # ============================================================
 # NAVBAR
 # ============================================================
 
-brand_col, empty_col, sign_col, start_col = st.columns(
-    [3.2, 4.6, 1.1, 1.5],
-    vertical_alignment="center",
-)
+with st.container(key="lp_nav"):
 
-
-with brand_col:
-
-    st.markdown(
-        "## 🎯 CareerLens AI"
+    brand_col, links_col, sign_col, start_col = st.columns(
+        [3, 3.6, 1.15, 1.75],
+        vertical_alignment="center",
     )
 
-    st.caption(
-        "CAREER INTELLIGENCE PLATFORM"
-    )
-
-
-with sign_col:
-
-    if st.session_state.authenticated:
-
-        if st.button(
-            "Dashboard",
-            use_container_width=True,
-            key="nav_dashboard",
-        ):
-
-            st.switch_page(
-                "pages/1_Resume_Analyzer.py"
-            )
-
-    else:
-
-        if st.button(
-            "Sign In",
-            use_container_width=True,
-            key="nav_signin",
-        ):
-
-            st.switch_page(
-                "pages/0_Login.py"
-            )
-
-
-with start_col:
-
-    if st.session_state.authenticated:
-
-        user = (
-            st.session_state.user
-            or {}
+    with brand_col:
+        st.html(
+            f'<div class="lp lp-brand">{LOGO_MARK}'
+            '<span class="lp-brand-name">CareerLens AI</span></div>'
         )
 
-        st.success(
-            f"✓ {user.get('plan', 'Free')} Plan"
+    with links_col:
+        st.html(
+            '<nav class="lp lp-links" aria-label="Page sections">'
+            '<a href="#tools">Tools</a><a href="#roles">Roles</a>'
+            '<a href="#plans">Plans</a></nav>'
         )
 
-    else:
+    with sign_col:
 
-        if st.button(
-            "Get Started Free",
-            type="primary",
-            use_container_width=True,
-            key="nav_start",
-        ):
+        if st.session_state.authenticated:
 
-            st.switch_page(
-                "pages/0_Login.py"
+            if st.button(
+                "Dashboard",
+                width="stretch",
+                key="nav_dashboard",
+            ):
+
+                st.switch_page(
+                    "pages/1_Resume_Analyzer.py"
+                )
+
+        else:
+
+            if st.button(
+                "Sign in",
+                width="stretch",
+                key="nav_signin",
+            ):
+
+                st.switch_page(
+                    "pages/0_Login.py"
+                )
+
+    with start_col:
+
+        if st.session_state.authenticated:
+
+            user = (
+                st.session_state.user
+                or {}
             )
 
+            with st.container(key="lp_plan_status"):
+                st.html(
+                    f'<div class="lp">{pill(str(user.get("plan", "Free")) + " plan", "green")}</div>'
+                )
 
-st.divider()
+        else:
+
+            if st.button(
+                "Get started free",
+                type="primary",
+                width="stretch",
+                key="nav_start",
+            ):
+
+                st.switch_page(
+                    "pages/0_Login.py"
+                )
 
 
 # ============================================================
 # HERO
 # ============================================================
 
-hero_left, hero_right = st.columns(
-    [1.45, 1],
-    gap="large",
-    vertical_alignment="center",
-)
+with st.container(key="lp_hero"):
 
-
-with hero_left:
-
-    st.caption(
-        "✦ AI-POWERED CAREER INTELLIGENCE"
+    hero_left, hero_right = st.columns(
+        [1, 1.05],
+        gap="large",
+        vertical_alignment="center",
     )
 
-    st.title(
-        "Know where you stand. Know what to improve."
-    )
+    with hero_left:
 
-    st.markdown(
-        "## Get career-ready with intelligence."
-    )
-
-    st.write(
-        """
-CareerLens AI turns your resume into a personalized career strategy.
-Understand your market fit, discover the skills holding you back,
-match yourself against real job requirements and build a clear path
-toward your target role.
-"""
-    )
-
-    st.markdown(
-        "**One profile. One career context. Multiple intelligent tools.**"
-    )
-
-    st.write("")
-
-    hero_btn1, hero_btn2 = st.columns(
-        [1, 1]
-    )
-
-
-    with hero_btn1:
-
-        if st.button(
-            "🚀 Analyze My Career Free",
-            type="primary",
-            use_container_width=True,
-            key="hero_free",
-        ):
-
-            if st.session_state.authenticated:
-
-                st.switch_page(
-                    "pages/1_Resume_Analyzer.py"
-                )
-
-            else:
-
-                st.switch_page(
-                    "pages/0_Login.py"
-                )
-
-
-    with hero_btn2:
-
-        if st.button(
-            "💎 Explore CareerLens Pro",
-            use_container_width=True,
-            key="hero_pro",
-        ):
-
-            st.toast(
-                "Scroll down to compare Free and Pro."
-            )
-
-
-    st.caption(
-        "✓ Free to start  •  ✓ No payment required for trial  •  ✓ Upgrade anytime"
-    )
-
-
-with hero_right:
-
-    with st.container(
-        border=True
-    ):
-
-        st.caption(
-            "YOUR CAREER INTELLIGENCE"
-        )
-
-        st.markdown(
-            "### One dashboard. A clearer career direction."
-        )
-
-        preview1, preview2 = st.columns(2)
-
-
-        with preview1:
-
-            st.metric(
-                "Market Fit",
-                "72%",
-                "Role alignment",
-            )
-
-            st.metric(
-                "JD Match",
-                "81%",
-                "Target opportunity",
-            )
-
-
-        with preview2:
-
-            st.metric(
-                "Skill Priority",
-                "5",
-                "Critical gaps",
-            )
-
-            st.metric(
-                "Roadmap",
-                "90 Days",
-                "Structured plan",
-            )
-
-
-        st.divider()
-
-        st.markdown(
-            "**🎙️ Interview Readiness**"
-        )
-
-        st.progress(
-            0.68,
-            text="68% preparation progress",
-        )
-
-        st.caption(
-            "Example preview. Your actual results are generated from your profile."
-        )
-
-
-# ============================================================
-# VALUE STRIP
-# ============================================================
-
-st.write("")
-st.write("")
-
-value1, value2, value3, value4 = st.columns(4)
-
-
-with value1:
-
-    with st.container(border=True):
-
-        st.metric(
-            "Specialist Agents",
-            "8",
-        )
-
-        st.caption(
-            "Purpose-built career workflows"
-        )
-
-
-with value2:
-
-    with st.container(border=True):
-
-        st.metric(
-            "Market Skill Records",
-            "368",
-        )
-
-        st.caption(
-            "CareerLens intelligence dataset"
-        )
-
-
-with value3:
-
-    with st.container(border=True):
-
-        st.metric(
-            "Interview Questions",
-            "60",
-        )
-
-        st.caption(
-            "Personalized across 6 categories"
-        )
-
-
-with value4:
-
-    with st.container(border=True):
-
-        st.metric(
-            "Career Roadmap",
-            "90 Days",
-        )
-
-        st.caption(
-            "From learning to portfolio evidence"
-        )
-
-
-# ============================================================
-# PROBLEM / VALUE
-# ============================================================
-
-st.divider()
-
-st.caption(
-    "WHY CAREERLENS"
-)
-
-st.header(
-    "Your resume tells your past. CareerLens helps plan what comes next."
-)
-
-st.write(
-    """
-Most career tools solve one problem at a time. CareerLens connects
-your resume, target role, market skill demand, job descriptions,
-learning priorities and interview preparation into one continuous
-career-intelligence journey.
-"""
-)
-
-
-why1, why2, why3 = st.columns(3)
-
-
-with why1:
-
-    with st.container(border=True):
-
-        st.markdown(
-            "### 🔍 Understand"
-        )
-
-        st.write(
+        st.html(
             """
-See what your profile currently communicates and how well
-your skills align with your target role.
-"""
-        )
-
-
-with why2:
-
-    with st.container(border=True):
-
-        st.markdown(
-            "### 🎯 Prioritize"
-        )
-
-        st.write(
+            <div class="lp">
+                <h1 class="lp-h1">Know where you stand. Know what to improve.</h1>
+                <p class="lp-lede">Upload your resume, pick one of 12 business roles,
+                and get your market-fit score, the skill gaps that matter and a
+                90-day plan to interview-ready.</p>
+            </div>
             """
-Identify the gaps that matter most instead of randomly
-learning every skill mentioned online.
-"""
         )
 
+        with st.container(key="lp_start"):
 
-with why3:
+            hero_btn1, hero_btn2 = st.columns(
+                [1.2, 1],
+                gap="small",
+            )
 
-    with st.container(border=True):
+            with hero_btn1:
 
-        st.markdown(
-            "### 🚀 Improve"
-        )
+                if st.button(
+                    "Analyse my resume",
+                    type="primary",
+                    width="stretch",
+                    key="hero_free",
+                ):
 
-        st.write(
-            """
-Turn insights into resume improvements, projects,
-learning actions and interview preparation.
-"""
-        )
+                    if st.session_state.authenticated:
 
+                        st.switch_page(
+                            "pages/1_Resume_Analyzer.py"
+                        )
 
-# ============================================================
-# FEATURES
-# ============================================================
+                    else:
 
-st.divider()
+                        st.switch_page(
+                            "pages/0_Login.py"
+                        )
 
-st.caption(
-    "CAREERLENS TOOLKIT"
-)
+            with hero_btn2:
 
-st.header(
-    "Everything you need from profile analysis to interview readiness."
-)
+                if st.button(
+                    "Compare Free and Pro",
+                    width="stretch",
+                    key="hero_pro",
+                ):
 
-st.write(
-    "Start with free career intelligence and unlock advanced tools when you need them."
-)
-
-
-features = [
-    (
-        "📄",
-        "Resume Analyzer",
-        "Understand your resume, extracted skills, experience and market fit.",
-        "FREE",
-    ),
-    (
-        "📊",
-        "Skill Intelligence",
-        "Explore role-specific skill demand and identify your most important gaps.",
-        "FREE",
-    ),
-    (
-        "🎯",
-        "JD Match",
-        "Compare your profile against a job description and uncover missing requirements.",
-        "1 FREE TRIAL",
-    ),
-    (
-        "✨",
-        "AI Resume Studio",
-        "Create role-targeted resume versions grounded in your real experience.",
-        "PRO",
-    ),
-    (
-        "🗺️",
-        "Career Roadmap",
-        "Build a detailed 30/60/90-day development plan with practical evidence.",
-        "PRO",
-    ),
-    (
-        "🎙️",
-        "Interview Coach",
-        "Prepare with 60 personalized interview questions across six categories.",
-        "PRO",
-    ),
-    (
-        "🤖",
-        "AI Career Assistant",
-        "Ask questions using your resume, fit score, gaps and roadmap as context.",
-        "PRO",
-    ),
-    (
-        "🧠",
-        "Agent Activity",
-        "See how CareerLens specialist agents process your career workflows.",
-        "FREE",
-    ),
-]
-
-
-for row_start in range(
-    0,
-    len(features),
-    4,
-):
-
-    cols = st.columns(
-        4,
-        gap="medium",
-    )
-
-    current_row = features[
-        row_start:row_start + 4
-    ]
-
-
-    for col, feature in zip(
-        cols,
-        current_row,
-    ):
-
-        icon, name, description, access = feature
-
-
-        with col:
-
-            with st.container(
-                border=True
-            ):
-
-                st.markdown(
-                    f"## {icon}"
-                )
-
-                st.markdown(
-                    f"### {name}"
-                )
-
-                st.write(
-                    description
-                )
-
-                if access == "PRO":
-
-                    st.info(
-                        "💎 PRO"
+                    st.toast(
+                        "Scroll down to compare Free and Pro."
                     )
 
-                elif access == "1 FREE TRIAL":
+            st.html(
+                f'<p class="lp lp-fine">{icon("check-circle", 18)}'
+                "Free account · 2 analyses · no payment needed</p>"
+            )
 
-                    st.warning(
-                        "🎁 1 FREE TRIAL"
-                    )
+    with hero_right:
 
-                else:
-
-                    st.success(
-                        "✓ FREE"
-                    )
+        st.html(
+            f"""
+            <figure class="lp lp-shot-fig">
+                <div class="lp-shot">
+                    <div class="lp-shot-bar"><i></i><i></i><i></i>
+                        <span class="lp-shot-url">Sample screen · illustrative data</span></div>
+                    <div class="lp-app">
+                        <div class="lp-side" aria-hidden="true">
+                            <div class="lp-side-brand">{LOGO_MARK}CareerLens AI</div>
+                            <span>Dashboard</span>
+                            <span class="on">Resume Analyzer</span>
+                            <span>JD Match</span>
+                            <span>Skill Intelligence</span>
+                            <span>AI Resume Studio</span>
+                            <span>Career Roadmap</span>
+                            <span>Interview Coach</span>
+                        </div>
+                        <div class="lp-pane">
+                            <div class="lp-pane-head">
+                                <span class="lp-pane-title">Resume Analyzer</span>
+                                <span class="lp-pane-role">Business Analyst</span>
+                            </div>
+                            <div class="lp-fit">
+                                <span class="lp-fit-num">72%</span>
+                                <p class="lp-fit-text"><b>Strong Fit</b>5 priority gaps to close for this role.</p>
+                            </div>
+                            <p class="lp-sub">Matched skills</p>
+                            <div class="lp-pills">
+                                {pill("Communication", "green")}{pill("Agile", "green")}
+                                {pill("Excel", "green")}{pill("Reporting", "green")}
+                            </div>
+                            <p class="lp-sub">Priority gaps · share of job descriptions asking for it</p>
+                            <table class="lp-gaps">
+                                <tr><td>Requirements Gathering</td><td class="b"><span class="lp-bar"><i style="width:40%"></i></span></td><td class="n">40%</td></tr>
+                                <tr><td>Use Case Development</td><td class="b"><span class="lp-bar"><i style="width:32%"></i></span></td><td class="n">32%</td></tr>
+                                <tr><td>Process Optimization</td><td class="b"><span class="lp-bar"><i style="width:26%"></i></span></td><td class="n">26%</td></tr>
+                            </table>
+                            <p class="lp-shot-note">Illustrative figures for a sample resume.</p>
+                        </div>
+                    </div>
+                </div>
+            </figure>
+            """
+        )
 
 
 # ============================================================
 # HOW IT WORKS
 # ============================================================
 
-st.divider()
+with st.container(key="lp_steps"):
 
-st.caption(
-    "HOW IT WORKS"
-)
-
-st.header(
-    "Four steps from resume to career action."
-)
-
-
-steps = [
-    (
-        "1",
-        "📄 Upload",
-        "Upload your resume and select the role you want to target.",
-    ),
-    (
-        "2",
-        "📊 Analyze",
-        "CareerLens measures market fit and identifies your matched and missing skills.",
-    ),
-    (
-        "3",
-        "🛠️ Improve",
-        "Strengthen your resume, close priority gaps and build practical evidence.",
-    ),
-    (
-        "4",
-        "🎙️ Prepare",
-        "Follow your roadmap and practice personalized interview questions.",
-    ),
-]
-
-
-step_cols = st.columns(
-    4,
-    gap="medium",
-)
-
-
-for col, step in zip(
-    step_cols,
-    steps,
-):
-
-    number, title, description = step
-
-
-    with col:
-
-        with st.container(
-            border=True
-        ):
-
-            st.caption(
-                f"STEP {number}"
-            )
-
-            st.markdown(
-                f"### {title}"
-            )
-
-            st.write(
-                description
-            )
+    steps_html = "".join(
+        f'<li class="lp-step"><span class="lp-step-n">{n}</span>'
+        f"<h3>{title}</h3><p>{text}</p></li>"
+        for n, (title, text) in enumerate(STEPS, start=1)
+    )
+    st.html(
+        f"""
+        <section class="lp lp-band">
+            <div class="lp-section-head">
+                <h2 class="lp-h2">Four steps from resume to interview.</h2>
+                <p class="lp-section-sub">Your resume and target role become one profile
+                that every CareerLens tool reads, so each step builds on the last.</p>
+            </div>
+            <ol class="lp-steps">{steps_html}</ol>
+        </section>
+        """
+    )
 
 
 # ============================================================
-# ROLE INTELLIGENCE
+# TOOLS
 # ============================================================
 
-st.divider()
+with st.container(key="lp_tools"):
 
-st.caption(
-    "ROLE INTELLIGENCE"
-)
+    tools_html = "".join(
+        f"""
+        <div class="lp-tool">
+            <span class="lp-tool-icon">{icon(icon_name, 20)}</span>
+            <div>
+                <h3>{name}</h3>
+                <p>{text}<span class="lp-tool-quota">{quota}</span></p>
+            </div>
+            {pill("Free", "green") if always_free else pill("Free trial")}
+        </div>
+        """
+        for icon_name, name, text, quota, always_free in TOOLS
+    )
+    st.html(
+        f"""
+        <section class="lp" id="tools">
+            <div class="lp-section-head lp-anchor">
+                <h2 class="lp-h2">Eight tools. One profile.</h2>
+                <p class="lp-section-sub">Start with free analysis and try every tool once.
+                Upgrade when you are ready to go deeper.</p>
+            </div>
+            <div class="lp-tools">{tools_html}</div>
+        </section>
+        """
+    )
 
-st.header(
-    f"Career intelligence for {len(SUPPORTED_ROLES)} target roles."
-)
 
-st.write(
-    "Choose a role and CareerLens adapts market skills, gap analysis and career recommendations."
-)
+# ============================================================
+# ROLES
+# ============================================================
 
+with st.container(key="lp_roles"):
 
-for start in range(
-    0,
-    len(SUPPORTED_ROLES),
-    4,
-):
-
-    cols = st.columns(4)
-
-    roles = SUPPORTED_ROLES[
-        start:start + 4
-    ]
-
-
-    for col, role in zip(
-        cols,
-        roles,
-    ):
-
-        with col:
-
-            with st.container(
-                border=True
-            ):
-
-                st.markdown(
-                    f"🎯 **{role}**"
-                )
+    roles_html = "".join(
+        f'<div class="lp-role">{icon("target", 18)}<span>{role}</span></div>'
+        for role in SUPPORTED_ROLES
+    )
+    st.html(
+        f"""
+        <section class="lp" id="roles">
+            <div class="lp-section-head lp-anchor">
+                <h2 class="lp-h2">Built for {len(SUPPORTED_ROLES)} business roles.</h2>
+                <p class="lp-section-sub">Pick the role you are aiming for. Skill demand,
+                gap analysis and recommendations adapt to it.</p>
+            </div>
+            <div class="lp-roles">{roles_html}</div>
+        </section>
+        """
+    )
 
 
 # ============================================================
 # FREE VS PRO
 # ============================================================
 
-st.divider()
+with st.container(key="lp_plans"):
 
-st.caption(
-    "SIMPLE PLANS"
-)
+    st.html(
+        """
+        <div class="lp lp-section-head lp-anchor" id="plans">
+            <h2 class="lp-h2">Start free. Upgrade when you are ready.</h2>
+            <p class="lp-section-sub">Free covers the core analysis and one try of every tool.
+            Pro removes the limits for 30, 60 or 90 days.</p>
+        </div>
+        """
+    )
 
-st.header(
-    "Try CareerLens free. Upgrade when you're ready to go deeper."
-)
+    free_col, pro_col = st.columns(
+        2,
+        gap="large",
+    )
 
-st.write(
-    """
-You should be able to experience the product before paying.
-CareerLens Free provides core analysis and selected trials.
-CareerLens Pro unlocks the complete preparation suite.
-"""
-)
+    with free_col:
 
+        with st.container(key="lp_plan_free"):
 
-free_col, pro_col = st.columns(
-    2,
-    gap="large",
-)
-
-
-with free_col:
-
-    with st.container(
-        border=True
-    ):
-
-        st.caption(
-            "START HERE"
-        )
-
-        st.markdown(
-            "## 🆓 CareerLens Free"
-        )
-
-        st.markdown(
-            "# ₹0"
-        )
-
-        st.caption(
-            "No payment required."
-        )
-
-        st.divider()
-
-        st.markdown(
-            """
-**Included**
-
-✓ 2 Resume Analyses
-
-✓ Market Fit Score
-
-✓ Basic Skill Intelligence
-
-✓ 1 JD Match Trial
-
-✓ Agent Activity
-
-✓ CareerLens profile
-
-**Premium features remain locked**
-
-🔒 AI Resume Studio
-
-🔒 Full Career Roadmap
-
-🔒 60-Question Interview Coach
-
-🔒 Unlimited AI Career Assistant
-"""
-        )
-
-        if st.button(
-            "Create Free Account",
-            use_container_width=True,
-            key="pricing_free",
-        ):
-
-            st.switch_page(
-                "pages/0_Login.py"
+            st.html(
+                f"""
+                <div class="lp">
+                    <p class="lp-plan-name">CareerLens Free</p>
+                    <p class="lp-price">₹0</p>
+                    <p class="lp-plan-note">Explore CareerLens before you pay anything.</p>
+                    {check_list(FREE_FEATURES)}
+                </div>
+                """
             )
 
-
-with pro_col:
-
-    with st.container(
-        border=True
-    ):
-
-        st.caption(
-            "COMPLETE EXPERIENCE"
-        )
-
-        st.markdown(
-            "## 💎 CareerLens Pro"
-        )
-
-        st.markdown(
-            "# Premium"
-        )
-
-        st.caption(
-            "For users actively preparing for their target role."
-        )
-
-        st.divider()
-
-        st.markdown(
-            """
-**Everything in Free, plus**
-
-✓ Unlimited Resume Analysis
-
-✓ Full JD Matching
-
-✓ AI Resume Studio
-
-✓ Resume Generation & Downloads
-
-✓ Detailed 30/60/90-Day Roadmap
-
-✓ 60 Personalized Interview Questions
-
-✓ AI Career Assistant
-
-✓ Complete Skill Intelligence
-
-✓ Full career-preparation workflow
-"""
-        )
-
-        if st.button(
-            "Unlock CareerLens Pro →",
-            type="primary",
-            use_container_width=True,
-            key="pricing_pro",
-        ):
-
-            if st.session_state.authenticated:
-
-                st.info(
-                    "CareerLens Pro payment setup will be connected next."
-                )
-
-            else:
+            if st.button(
+                "Open your account" if st.session_state.authenticated else "Create free account",
+                width="stretch",
+                key="pricing_free",
+            ):
 
                 st.switch_page(
                     "pages/0_Login.py"
                 )
+
+    with pro_col:
+
+        with st.container(key="lp_plan_pro"):
+
+            st.html(
+                f"""
+                <div class="lp">
+                    <p class="lp-plan-name">CareerLens Pro {pill("Full access")}</p>
+                    <p class="lp-price">₹149<small>for 30 days</small></p>
+                    <div class="lp-terms">
+                        <span class="lp-term"><b>₹249</b> for 60 days</span>
+                        <span class="lp-term"><b>₹349</b> for 90 days</span>
+                    </div>
+                    {check_list(PRO_FEATURES)}
+                </div>
+                """
+            )
+
+            if st.button(
+                "Unlock CareerLens Pro",
+                type="primary",
+                width="stretch",
+                key="pricing_pro",
+            ):
+
+                if st.session_state.authenticated:
+
+                    st.info(
+                        "CareerLens Pro payment setup will be connected next."
+                    )
+
+                else:
+
+                    st.switch_page(
+                        "pages/0_Login.py"
+                    )
+
+            st.html(
+                '<p class="lp lp-pay-note">Paid once by UPI for the period you choose.</p>'
+            )
 
 
 # ============================================================
 # MULTI-AGENT TECHNOLOGY
 # ============================================================
 
-st.divider()
+with st.container(key="lp_agents"):
 
-tech_left, tech_right = st.columns(
-    [1, 1],
-    gap="large",
-)
-
-
-with tech_left:
-
-    st.caption(
-        "POWERED BY MULTI-AGENT AI"
+    tech_left, tech_right = st.columns(
+        [1, 1.1],
+        gap="large",
     )
 
-    st.header(
-        "Different career problems deserve different specialists."
-    )
+    with tech_left:
 
-    st.write(
-        """
-CareerLens routes career tasks to specialized workflow agents.
-Resume analysis, market intelligence, JD matching, resume optimization,
-roadmap creation and interview preparation are handled independently
-while sharing the same candidate context.
-"""
-    )
-
-    st.caption(
-        "Users get one seamless experience while CareerLens manages the workflow behind the scenes."
-    )
-
-
-with tech_right:
-
-    agents = [
-        "🧠 Coordinator Agent",
-        "📄 Resume Intelligence",
-        "📊 Market Intelligence",
-        "🎯 JD Match Agent",
-        "✍️ Resume Optimization",
-        "🗺️ Career Roadmap",
-        "🎙️ Interview Coach",
-        "🛡️ Verification Agent",
-    ]
-
-
-    agent1, agent2 = st.columns(2)
-
-
-    for index, agent in enumerate(
-        agents
-    ):
-
-        target_col = (
-            agent1
-            if index % 2 == 0
-            else agent2
+        st.html(
+            """
+            <div class="lp lp-section-head">
+                <h2 class="lp-h2">Different career problems get different specialists.</h2>
+                <p class="lp-section-sub">CareerLens routes each task to a specialist agent.
+                They work independently but share your profile, and a verification agent
+                checks generated resumes and job matches against what your resume says.</p>
+            </div>
+            """
         )
 
+    with tech_right:
 
-        with target_col:
-
-            with st.container(
-                border=True
-            ):
-
-                st.markdown(
-                    f"**{agent}**"
-                )
+        agents_html = "".join(
+            f'<div class="lp-agent">{icon(icon_name, 20)}<span>{name}</span></div>'
+            for icon_name, name in AGENTS
+        )
+        st.html(f'<div class="lp lp-agents">{agents_html}</div>')
 
 
 # ============================================================
 # FINAL CTA
 # ============================================================
 
-st.divider()
+with st.container(key="lp_final"):
 
-final_left, final_center, final_right = st.columns(
-    [1, 2.5, 1]
-)
+    st.html(
+        """
+        <div class="lp">
+            <h2 class="lp-final-h">Your next career move should be informed, not guessed.</h2>
+            <p class="lp-final-p">Create your free account, analyse your resume and see the
+            highest-priority actions for your target role.</p>
+        </div>
+        """
+    )
 
-
-with final_center:
-
-    with st.container(
-        border=True
+    if st.button(
+        "Get started with CareerLens Free",
+        type="primary",
+        key="final_cta",
     ):
 
-        st.caption(
-            "START YOUR CAREERLENS JOURNEY"
-        )
+        if st.session_state.authenticated:
 
-        st.markdown(
-            "## 🎯 Your next career move should be informed, not guessed."
-        )
+            st.switch_page(
+                "pages/1_Resume_Analyzer.py"
+            )
 
-        st.write(
-            """
-Create your free account, analyze your resume and discover
-the highest-priority actions for your target role.
-"""
-        )
+        else:
 
-
-        if st.button(
-            "Get Started with CareerLens Free →",
-            type="primary",
-            use_container_width=True,
-            key="final_cta",
-        ):
-
-            if st.session_state.authenticated:
-
-                st.switch_page(
-                    "pages/1_Resume_Analyzer.py"
-                )
-
-            else:
-
-                st.switch_page(
-                    "pages/0_Login.py"
-                )
+            st.switch_page(
+                "pages/0_Login.py"
+            )
 
 
 # ============================================================
 # FOOTER
 # ============================================================
 
-st.divider()
-
-footer1, footer2, footer3 = st.columns(
-    [1.5, 1, 1]
-)
-
-
-with footer1:
-
-    st.markdown(
-        "### 🎯 CareerLens AI"
-    )
-
-    st.caption(
-        "Career Intelligence Platform"
-    )
-
-    st.caption(
-        "Understand your fit. Build your edge."
-    )
-
-
-with footer2:
-
-    st.markdown(
-        "**Product**"
-    )
-
-    st.caption(
-        "Resume Intelligence"
-    )
-
-    st.caption(
-        "Skill Intelligence"
-    )
-
-    st.caption(
-        "Career Preparation"
-    )
-
-
-with footer3:
-
-    st.markdown(
-        "**Technology**"
-    )
-
-    st.caption(
-        "LangGraph"
-    )
-
-    st.caption(
-        "Streamlit"
-    )
-
-    st.caption(
-        "Generative AI"
-    )
-
-
-st.write("")
-
-st.caption(
-    "CareerLens market intelligence in this academic project may include "
-    "project-curated assumptions and should not be interpreted as live "
-    "labor-market statistics."
+st.html(
+    f"""
+    <div class="lp lp-footer" role="contentinfo">
+        <div>
+            <div class="lp-footer-brand">{LOGO_MARK}CareerLens AI</div>
+            <p class="lp-footer-tag">Understand your fit. Build your edge.</p>
+        </div>
+        <div>
+            <h4>Product</h4>
+            <ul><li><a href="#tools">Tools</a></li><li><a href="#roles">Roles</a></li>
+            <li><a href="#plans">Plans</a></li></ul>
+        </div>
+        <div>
+            <h4>Technology</h4>
+            <ul><li>LangGraph</li><li>Streamlit</li><li>Generative AI</li></ul>
+        </div>
+    </div>
+    <p class="lp lp-disclaimer">CareerLens market intelligence in this academic project may
+    include project-curated assumptions and should not be interpreted as live labour-market
+    statistics.</p>
+    """
 )

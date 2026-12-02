@@ -5,6 +5,7 @@ Logged-in career intelligence workspace.
 
 import os
 import sys
+from html import escape
 import streamlit as st
 
 sys.path.insert(
@@ -14,15 +15,55 @@ sys.path.insert(
 
 st.set_page_config(
     page_title="Dashboard | CareerLens AI",
-    page_icon="🎯",
+    page_icon=":material/space_dashboard:",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="auto",
 )
 
 from core.auth_service import (
     get_user_by_id,
     get_feature_status,
 )
+from core.ui_components import (
+    inject_css, sidebar_branding, page_header, section_header,
+    notice, pill, icon, card_grid,
+)
+
+inject_css()
+sidebar_branding()
+
+
+def _credit_tile(title, status, caption):
+    """A free-credit tile: remaining / limit, what it counts, and a meter."""
+    remaining, limit = status["remaining"], status["limit"]
+    try:
+        pct = max(0, min(100, round(remaining / limit * 100)))
+    except (TypeError, ZeroDivisionError):
+        pct = 0
+    return (
+        '<div class="cl-stat cl-stack">'
+        f'<div class="cl-card-title">{title}</div>'
+        f'<div class="cl-stat-value">{escape(str(remaining))} / {escape(str(limit))} '
+        '<span class="cl-stat-label">remaining</span></div>'
+        f'<div class="cl-stat-label">{caption}</div>'
+        f'<div class="cl-meter" role="meter" aria-label="{title} credits remaining" '
+        f'aria-valuemin="0" aria-valuemax="100" aria-valuenow="{pct}">'
+        f'<i style="width:{pct}%"></i></div>'
+        '</div>'
+    )
+
+
+def _tool_card(icon_name, title, body, badge=""):
+    """Top of a tool card: icon tile, name, one line and an optional pill."""
+    badge_row = f"<div>{badge}</div>" if badge else ""
+    return (
+        '<div class="cl-stack">'
+        f'<div class="cl-agent-icon">{icon(icon_name, 18)}</div>'
+        f'<div><div class="cl-card-title">{title}</div>'
+        f'<div class="cl-card-body">{body}</div></div>'
+        f"{badge_row}"
+        "</div>"
+    )
 
 
 # ============================================================
@@ -33,9 +74,15 @@ if (
     not st.session_state.get("authenticated")
     or not st.session_state.get("user")
 ):
-    st.warning("Please sign in to access your CareerLens dashboard.")
+    page_header("Dashboard")
 
-    if st.button("Go to Sign In"):
+    notice(
+        "Sign in required",
+        "Please sign in to access your CareerLens dashboard.",
+        tone="warning",
+    )
+
+    if st.button("Go to sign in", type="primary"):
         st.switch_page("pages/0_Login.py")
 
     st.stop()
@@ -64,77 +111,31 @@ is_pro = user["plan"] == "Pro"
 
 
 # ============================================================
-# STYLE
-# ============================================================
-
-st.markdown(
-    """
-<style>
-
-.block-container {
-    max-width: 1250px;
-    padding-top: 2.5rem;
-    padding-bottom: 4rem;
-}
-
-h1, h2, h3 {
-    letter-spacing: -0.035em;
-}
-
-div.stButton > button {
-    min-height: 44px;
-    border-radius: 10px;
-    font-weight: 650;
-}
-
-button[kind="primary"] {
-    background: linear-gradient(
-        135deg,
-        #4f46e5,
-        #7c3aed
-    ) !important;
-    color: white !important;
-    border: none !important;
-}
-
-[data-testid="stVerticalBlockBorderWrapper"] {
-    border-radius: 16px !important;
-}
-
-</style>
-""",
-    unsafe_allow_html=True,
-)
-
-
-# ============================================================
 # SIDEBAR ACCOUNT
+# Brand and app navigation come from sidebar_branding() above;
+# the account block sits below the nav.
 # ============================================================
 
 with st.sidebar:
 
-    st.markdown("## 🎯 CareerLens AI")
-    st.caption("CAREER INTELLIGENCE")
-
     st.divider()
-
-    st.markdown(f"### 👤 {user['name']}")
-    st.caption(user["email"])
 
     if is_pro:
-        st.success("💎 CareerLens Pro")
+        plan_pill = pill("CareerLens Pro")
     else:
-        st.info("🆓 CareerLens Free")
+        plan_pill = pill("CareerLens Free", "gray")
 
-    st.divider()
-
-    st.markdown("**Your Workspace**")
-    st.caption("Use the page navigation to access CareerLens tools.")
+    st.html(
+        '<div class="cl-stack cl-wrap">'
+        f'<div><div class="cl-brand-name">{escape(str(user["name"]))}</div>'
+        f'<div class="cl-brand-sub">{escape(str(user["email"]))}</div></div>'
+        f"<div>{plan_pill}</div>"
+        "</div>"
+    )
 
     if not is_pro:
-        st.write("")
         if st.button(
-            "💎 Upgrade to Pro",
+            "Upgrade to Pro",
             type="primary",
             use_container_width=True,
             key="sidebar_upgrade",
@@ -144,13 +145,15 @@ with st.sidebar:
     st.divider()
 
     if st.button(
-        "🏠 Public Home",
+        "Public home",
+        icon=":material/home:",
         use_container_width=True,
     ):
         st.switch_page("app.py")
 
     if st.button(
-        "🚪 Sign Out",
+        "Sign out",
+        icon=":material/logout:",
         use_container_width=True,
     ):
         st.session_state.authenticated = False
@@ -166,46 +169,20 @@ with st.sidebar:
 # HEADER
 # ============================================================
 
-st.caption("YOUR CAREERLENS WORKSPACE")
-
-st.title(f"Welcome back, {user['name']} 👋")
-
 if is_pro:
-    st.write(
-        "You have **CareerLens Pro** access. "
-        "Your complete career-intelligence toolkit is available."
+    page_header(
+        "Dashboard",
+        f"Welcome back, {escape(str(user['name']))}. "
+        "You have CareerLens Pro access, and your complete "
+        "career-intelligence toolkit is available.",
     )
 else:
-    st.write(
-        "Explore CareerLens using your free credits. "
-        "Upgrade only when you need additional usage and advanced access."
+    page_header(
+        "Dashboard",
+        f"Welcome back, {escape(str(user['name']))}. "
+        "Explore CareerLens using your free credits, and upgrade only "
+        "when you need additional usage and advanced access.",
     )
-
-
-# ============================================================
-# ACCOUNT SUMMARY
-# ============================================================
-
-st.write("")
-
-c1, c2, c3 = st.columns(3)
-
-with c1:
-    with st.container(border=True):
-        st.caption("CURRENT PLAN")
-        st.markdown(
-            "## 💎 Pro" if is_pro else "## 🆓 Free"
-        )
-
-with c2:
-    with st.container(border=True):
-        st.caption("ACCOUNT")
-        st.markdown("## Active")
-
-with c3:
-    with st.container(border=True):
-        st.caption("TARGET")
-        st.markdown("## Career Ready")
 
 
 # ============================================================
@@ -214,15 +191,11 @@ with c3:
 
 if not is_pro:
 
-    st.divider()
-
-    st.caption("YOUR FREE ACCESS")
-
-    st.header("Free credits remaining")
-
-    st.write(
+    section_header(
+        "",
+        "Free credits remaining",
         "Each free credit is connected to this account, "
-        "so signing out or refreshing the browser will not reset it."
+        "so signing out or refreshing the browser will not reset it.",
     )
 
     resume_status = get_feature_status(
@@ -255,78 +228,42 @@ if not is_pro:
         "career_assistant",
     )
 
-    credit1, credit2, credit3 = st.columns(3)
-
-    with credit1:
-        with st.container(border=True):
-            st.markdown("### 📄 Resume Analyzer")
-            st.metric(
-                "Remaining",
-                f"{resume_status['remaining']} / {resume_status['limit']}",
-            )
-            st.caption("Successful analyses")
-
-    with credit2:
-        with st.container(border=True):
-            st.markdown("### 🎯 JD Match")
-            st.metric(
-                "Remaining",
-                f"{jd_status['remaining']} / {jd_status['limit']}",
-            )
-            st.caption("Job-description matches")
-
-    with credit3:
-        with st.container(border=True):
-            st.markdown("### ✨ AI Resume Studio")
-            st.metric(
-                "Remaining",
-                f"{studio_status['remaining']} / {studio_status['limit']}",
-            )
-            st.caption("Free optimized resume")
-
-    credit4, credit5, credit6 = st.columns(3)
-
-    with credit4:
-        with st.container(border=True):
-            st.markdown("### 🗺️ Career Roadmap")
-            st.metric(
-                "Remaining",
-                f"{roadmap_status['remaining']} / {roadmap_status['limit']}",
-            )
-            st.caption("Free roadmap generation")
-
-    with credit5:
-        with st.container(border=True):
-            st.markdown("### 🎙️ Interview Coach")
-            st.metric(
-                "Remaining",
-                f"{interview_status['remaining']} / {interview_status['limit']}",
-            )
-            st.caption("Free interview questions")
-
-    with credit6:
-        with st.container(border=True):
-            st.markdown("### 🤖 AI Career Assistant")
-            st.metric(
-                "Remaining",
-                f"{assistant_status['remaining']} / {assistant_status['limit']}",
-            )
-            st.caption("Free AI messages")
+    st.html(card_grid([
+        _credit_tile(
+            "Resume Analyzer", resume_status, "Successful analyses",
+        ),
+        _credit_tile(
+            "JD Match", jd_status, "Job-description matches",
+        ),
+        _credit_tile(
+            "AI Resume Studio", studio_status, "Optimized resume",
+        ),
+        _credit_tile(
+            "Career Roadmap", roadmap_status, "Roadmap generation",
+        ),
+        _credit_tile(
+            "Interview Coach", interview_status, "Interview questions",
+        ),
+        _credit_tile(
+            "AI Career Assistant", assistant_status, "AI messages",
+        ),
+    ]))
 
 
 # ============================================================
 # CAREERLENS TOOLS
 # ============================================================
 
-st.divider()
+# The page header already draws a rule; a second one only separates
+# the toolkit from the credit section when that section is shown.
+if not is_pro:
+    st.html('<hr class="cl-divider">')
 
-st.caption("YOUR TOOLS")
-
-st.header("CareerLens Career Toolkit")
-
-st.write(
+section_header(
+    "",
+    "CareerLens career toolkit",
     "Choose what you want to work on. "
-    "Free users can try every major CareerLens service."
+    "Free users can try every major CareerLens service.",
 )
 
 
@@ -335,26 +272,29 @@ st.write(
 tool1, tool2, tool3 = st.columns(3)
 
 with tool1:
-    with st.container(border=True):
+    with st.container(border=True, height="stretch"):
 
-        st.markdown("### 📄 Resume Analyzer")
-
-        st.write(
-            "Analyze your resume, calculate market fit "
-            "and identify priority skill gaps."
-        )
-
+        badge = ""
         if not is_pro:
             status = get_feature_status(
                 user["id"],
                 "resume_analyzer",
             )
-            st.caption(
-                f"🎁 {status['remaining']} free analyses remaining"
+            badge = pill(
+                f"{status['remaining']} free analyses remaining"
             )
 
+        st.html(_tool_card(
+            "file-text",
+            "Resume Analyzer",
+            "Analyze your resume, calculate market fit "
+            "and identify priority skill gaps.",
+            badge,
+        ))
+        st.space("stretch")
+
         if st.button(
-            "Open Resume Analyzer →",
+            "Open Resume Analyzer",
             use_container_width=True,
             key="open_resume_analyzer",
         ):
@@ -364,19 +304,19 @@ with tool1:
 
 
 with tool2:
-    with st.container(border=True):
+    with st.container(border=True, height="stretch"):
 
-        st.markdown("### 📊 Skill Intelligence")
-
-        st.write(
+        st.html(_tool_card(
+            "bar-chart",
+            "Skill Intelligence",
             "Explore market skill demand and understand "
-            "which skills matter for your target role."
-        )
-
-        st.caption("✓ Included with Free")
+            "which skills matter for your target role.",
+            pill("Included with Free", "green"),
+        ))
+        st.space("stretch")
 
         if st.button(
-            "Open Skill Intelligence →",
+            "Open Skill Intelligence",
             use_container_width=True,
             key="open_skill",
         ):
@@ -386,26 +326,29 @@ with tool2:
 
 
 with tool3:
-    with st.container(border=True):
+    with st.container(border=True, height="stretch"):
 
-        st.markdown("### 🎯 JD Match")
-
-        st.write(
-            "Compare your profile against a job description "
-            "and identify missing requirements."
-        )
-
+        badge = ""
         if not is_pro:
             status = get_feature_status(
                 user["id"],
                 "jd_match",
             )
-            st.caption(
-                f"🎁 {status['remaining']} free match remaining"
+            badge = pill(
+                f"{status['remaining']} free match remaining"
             )
 
+        st.html(_tool_card(
+            "target",
+            "JD Match",
+            "Compare your profile against a job description "
+            "and identify missing requirements.",
+            badge,
+        ))
+        st.space("stretch")
+
         if st.button(
-            "Open JD Match →",
+            "Open JD Match",
             use_container_width=True,
             key="open_jd",
         ):
@@ -419,26 +362,29 @@ with tool3:
 tool4, tool5, tool6 = st.columns(3)
 
 with tool4:
-    with st.container(border=True):
+    with st.container(border=True, height="stretch"):
 
-        st.markdown("### ✨ AI Resume Studio")
-
-        st.write(
-            "Create an optimized role-targeted resume "
-            "using your actual career information."
-        )
-
+        badge = ""
         if not is_pro:
             status = get_feature_status(
                 user["id"],
                 "resume_studio",
             )
-            st.caption(
-                f"🎁 {status['remaining']} free generation remaining"
+            badge = pill(
+                f"{status['remaining']} free generation remaining"
             )
 
+        st.html(_tool_card(
+            "pen",
+            "AI Resume Studio",
+            "Create an optimized role-targeted resume "
+            "using your actual career information.",
+            badge,
+        ))
+        st.space("stretch")
+
         if st.button(
-            "Open Resume Studio →",
+            "Open Resume Studio",
             use_container_width=True,
             key="open_studio",
         ):
@@ -448,26 +394,29 @@ with tool4:
 
 
 with tool5:
-    with st.container(border=True):
+    with st.container(border=True, height="stretch"):
 
-        st.markdown("### 🗺️ Career Roadmap")
-
-        st.write(
-            "Turn your skill gaps into a structured "
-            "30/60/90-day development plan."
-        )
-
+        badge = ""
         if not is_pro:
             status = get_feature_status(
                 user["id"],
                 "career_roadmap",
             )
-            st.caption(
-                f"🎁 {status['remaining']} free roadmap remaining"
+            badge = pill(
+                f"{status['remaining']} free roadmap remaining"
             )
 
+        st.html(_tool_card(
+            "map",
+            "Career Roadmap",
+            "Turn your skill gaps into a structured "
+            "30/60/90-day development plan.",
+            badge,
+        ))
+        st.space("stretch")
+
         if st.button(
-            "Open Career Roadmap →",
+            "Open Career Roadmap",
             use_container_width=True,
             key="open_roadmap",
         ):
@@ -477,26 +426,29 @@ with tool5:
 
 
 with tool6:
-    with st.container(border=True):
+    with st.container(border=True, height="stretch"):
 
-        st.markdown("### 🎙️ Interview Coach")
-
-        st.write(
-            "Practice personalized interview questions "
-            "based on your profile and target role."
-        )
-
+        badge = ""
         if not is_pro:
             status = get_feature_status(
                 user["id"],
                 "interview_coach",
             )
-            st.caption(
-                f"🎁 {status['remaining']} free questions remaining"
+            badge = pill(
+                f"{status['remaining']} free questions remaining"
             )
 
+        st.html(_tool_card(
+            "mic",
+            "Interview Coach",
+            "Practice personalized interview questions "
+            "based on your profile and target role.",
+            badge,
+        ))
+        st.space("stretch")
+
         if st.button(
-            "Open Interview Coach →",
+            "Open Interview Coach",
             use_container_width=True,
             key="open_interview",
         ):
@@ -510,17 +462,18 @@ with tool6:
 tool7, tool8, tool9 = st.columns(3)
 
 with tool7:
-    with st.container(border=True):
+    with st.container(border=True, height="stretch"):
 
-        st.markdown("### 📝 Build Resume")
-
-        st.write(
+        st.html(_tool_card(
+            "wrench",
+            "Build Resume",
             "Build a structured CareerLens resume "
-            "from your career information."
-        )
+            "from your career information.",
+        ))
+        st.space("stretch")
 
         if st.button(
-            "Build Resume →",
+            "Build your resume",
             use_container_width=True,
             key="open_build_resume",
         ):
@@ -530,26 +483,29 @@ with tool7:
 
 
 with tool8:
-    with st.container(border=True):
+    with st.container(border=True, height="stretch"):
 
-        st.markdown("### 🤖 AI Career Assistant")
-
-        st.write(
-            "Ask personalized career questions using "
-            "your CareerLens profile as context."
-        )
-
+        badge = ""
         if not is_pro:
             status = get_feature_status(
                 user["id"],
                 "career_assistant",
             )
-            st.caption(
-                f"🎁 {status['remaining']} free messages remaining"
+            badge = pill(
+                f"{status['remaining']} free messages remaining"
             )
 
+        st.html(_tool_card(
+            "message",
+            "AI Career Assistant",
+            "Ask personalized career questions using "
+            "your CareerLens profile as context.",
+            badge,
+        ))
+        st.space("stretch")
+
         if st.button(
-            "Open Career Assistant →",
+            "Open Career Assistant",
             use_container_width=True,
             key="open_assistant",
         ):
@@ -559,19 +515,19 @@ with tool8:
 
 
 with tool9:
-    with st.container(border=True):
+    with st.container(border=True, height="stretch"):
 
-        st.markdown("### 🧠 Agent Activity")
-
-        st.write(
+        st.html(_tool_card(
+            "activity",
+            "Agent Activity",
             "See how CareerLens specialist agents "
-            "process your career workflows."
-        )
-
-        st.caption("✓ Included with Free")
+            "process your career workflows.",
+            pill("Included with Free", "green"),
+        ))
+        st.space("stretch")
 
         if st.button(
-            "View Agent Activity →",
+            "View Agent Activity",
             use_container_width=True,
             key="open_agents",
         ):
@@ -586,33 +542,21 @@ with tool9:
 
 if not is_pro:
 
-    st.divider()
+    st.html('<hr class="cl-divider">')
 
-    upgrade_left, upgrade_center, upgrade_right = st.columns(
-        [1, 2, 1]
-    )
+    with st.container(border=True):
 
-    with upgrade_center:
+        st.html(
+            '<div class="cl-card-title">Ready for unlimited access?</div>'
+            '<div class="cl-card-body">Upgrade to CareerLens Pro when your free credits '
+            "are complete and continue without Free-plan limits.</div>"
+        )
 
-        with st.container(border=True):
-
-            st.caption("CAREERLENS PRO")
-
-            st.markdown(
-                "## 💎 Ready for unlimited access?"
+        if st.button(
+            "View CareerLens Pro",
+            type="primary",
+            key="dashboard_upgrade",
+        ):
+            st.info(
+                "Next we will connect this to the Pro payment page."
             )
-
-            st.write(
-                "Upgrade to CareerLens Pro when your free credits "
-                "are complete and continue without Free-plan limits."
-            )
-
-            if st.button(
-                "View CareerLens Pro →",
-                type="primary",
-                use_container_width=True,
-                key="dashboard_upgrade",
-            ):
-                st.info(
-                    "Next we will connect this to the Pro payment page."
-                )

@@ -6,6 +6,7 @@ CareerLens profile, market analysis, roadmap and interview prep.
 
 import os
 import sys
+from html import escape
 import streamlit as st
 
 sys.path.insert(
@@ -15,15 +16,16 @@ sys.path.insert(
 
 st.set_page_config(
     page_title="AI Career Assistant | CareerLens AI",
-    page_icon="🤖",
+    page_icon=":material/chat:",
     layout="wide",
 )
 
 from core.ui_components import (
     inject_css,
     sidebar_branding,
-    hero_banner,
+    page_header,
     section_header,
+    notice,
 )
 
 from core.llm_config import (
@@ -42,15 +44,10 @@ inject_css()
 sidebar_branding()
 
 
-hero_banner(
-    badge="AI Career Assistant",
-    title="Ask CareerLens AI",
-    title_highlight="anything about your career.",
-    subtitle=(
-        "Your personalized career companion uses your resume analysis, "
-        "market fit, skill gaps, roadmap, JD analysis and interview "
-        "preparation to give context-aware career guidance."
-    ),
+page_header(
+    "AI Career Assistant",
+    "Ask anything about your career. Answers draw on your resume analysis, "
+    "market fit, skill gaps, roadmap, JD analysis and interview preparation.",
 )
 
 
@@ -993,20 +990,22 @@ if (
         else career_state.target_role
     )
 
-    st.success(
-        f"✓ Personalized career context loaded"
-        + (
-            f" for {role}."
+    notice(
+        "Personalized career context loaded",
+        (
+            f"Target role: <strong>{escape(str(role))}</strong>"
             if role
-            else "."
-        )
+            else ""
+        ),
+        tone="success",
     )
 
 else:
 
-    st.warning(
-        "No resume analysis is currently loaded. "
-        "Run Resume Analyzer first for personalized responses."
+    notice(
+        "No resume analysis is currently loaded",
+        "Run <strong>Resume Analyzer</strong> first for personalized responses.",
+        tone="warning",
     )
 
 
@@ -1085,9 +1084,9 @@ for message in (
 ):
 
     avatar = (
-        "🎯"
+        ":material/smart_toy:"
         if message["role"] == "assistant"
-        else "👤"
+        else ":material/person:"
     )
 
     with st.chat_message(
@@ -1184,7 +1183,7 @@ if user_input:
 
     with st.chat_message(
         "user",
-        avatar="👤",
+        avatar=":material/person:",
     ):
 
         st.markdown(
@@ -1194,7 +1193,7 @@ if user_input:
 
     with st.chat_message(
         "assistant",
-        avatar="🎯",
+        avatar=":material/smart_toy:",
     ):
 
         with st.spinner(
@@ -1342,10 +1341,10 @@ Answer the user's current question using the CareerLens context.
 # CLEAR CONVERSATION
 # ============================================================
 
-st.markdown("---")
+st.html('<hr class="cl-divider">')
 
 if st.button(
-    "🗑️ Clear conversation",
+    "Clear conversation",
     key="clear_career_chat",
 ):
 

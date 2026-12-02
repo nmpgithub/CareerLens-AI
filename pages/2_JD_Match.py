@@ -4,11 +4,12 @@ Compare resume against job description with transparent scoring.
 """
 import streamlit as st
 import sys, os
+from html import escape
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
 st.set_page_config(
     page_title="JD Match | CareerLens AI",
-    page_icon="🎯",
+    page_icon=":material/target:",
     layout="wide",
 )
 
@@ -16,9 +17,9 @@ import plotly.graph_objects as go
 from pypdf import PdfReader
 
 from core.ui_components import (
-    inject_css, sidebar_branding, hero_banner, section_header,
-    skill_chips, score_display, agent_activity_panel, empty_state,
-    verification_status,
+    inject_css, sidebar_branding, page_header, section_header,
+    skill_chips, agent_activity_panel, empty_state,
+    verification_status, notice, pill, icon, check_list, rich_text,
 )
 from core.agents import run_agent_workflow
 from core.extended_roles import SUPPORTED_ROLES
@@ -26,21 +27,17 @@ from core.extended_roles import SUPPORTED_ROLES
 inject_css()
 sidebar_branding()
 
-hero_banner(
-    badge="JD Match Analyzer",
-    title="Does your profile match",
-    title_highlight="this job description?",
-    subtitle=(
-        "Paste a job description to get a transparent, weighted match score. "
-        "CareerLens extracts required skills, qualifications, and ATS keywords, "
-        "then compares them against your resume — with full score breakdown."
-    ),
+page_header(
+    "JD Match",
+    "Paste a job description to get a transparent, weighted match score. CareerLens pulls out "
+    "the required skills, qualifications and ATS keywords and compares them with your resume, "
+    "with the full score breakdown.",
 )
 
 # ─────────────────────────────────────────────
 # INPUTS
 # ─────────────────────────────────────────────
-section_header("Step 1", "Provide Your Resume", "")
+section_header("", "Your resume", "Use the resume you analyzed earlier or upload a PDF.")
 
 # Resume input
 resume_source = st.radio(
@@ -63,19 +60,21 @@ if resume_source == "Upload new resume":
             st.error(f"Could not read PDF: {e}")
 elif "resume_text" in st.session_state:
     resume_text = st.session_state["resume_text"]
-    st.info("Using resume from Resume Analyzer. Upload a new one above to change.")
+    notice(
+        "Using your resume from Resume Analyzer",
+        "Choose <strong>Upload new resume</strong> to use a different one.",
+        tone="info",
+    )
 
-section_header("Step 2", "Paste Job Description", "")
-target_role = st.selectbox("Target Role", SUPPORTED_ROLES, key="jd_role")
+section_header("", "Job description", "Pick the role, then paste the full job description.")
+target_role = st.selectbox("Target role", SUPPORTED_ROLES, key="jd_role")
 jd_text = st.text_area(
     "Paste the full job description here",
     height=250,
     placeholder="Paste the job description text here...\n\nInclude responsibilities, requirements, and qualifications for best results.",
 )
 
-_, btn_col, _ = st.columns([2, 1, 2])
-with btn_col:
-    analyze_jd = st.button("🎯 Analyze JD Match", type="primary", use_container_width=True)
+analyze_jd = st.button("Analyze JD match", type="primary")
 
 # ─────────────────────────────────────────────
 # RUN ANALYSIS
@@ -110,7 +109,7 @@ if analyze_jd:
         ]
         st.session_state["resume_text"] = resume_text
         st.session_state["jd_text"] = jd_text
-        st.success("JD analysis complete!")
+        st.success("JD analysis complete.")
 
 # ─────────────────────────────────────────────
 # RESULTS
@@ -120,141 +119,170 @@ if "cl_state" in st.session_state:
     state = CareerLensState(**st.session_state["cl_state"])
 
     if state.jd_match is None or state.jd_analysis is None:
-        empty_state("🎯", "No JD analysis yet", "Paste a job description above and click Analyze.")
+        empty_state("target", "No JD analysis yet", "Paste a job description above and select Analyze JD match.")
         st.stop()
 
     jd = state.jd_analysis
     match = state.jd_match
 
-    st.markdown('<hr class="cl-divider">', unsafe_allow_html=True)
+    st.html('<hr class="cl-divider">')
 
     # ── MATCH SCORE ─────────────────────────────────────
-    section_header("Match Analysis", "JD Match Score", "Transparent weighted scoring: 60% required skills + 20% preferred + 10% experience + 10% qualifications.")
+    section_header(
+        "",
+        "JD match score",
+        "Transparent weighted scoring: 60% required skills, 20% preferred skills, "
+        "10% experience and 10% qualifications.",
+    )
 
     tier = "Strong Match" if match.match_score >= 70 else "Moderate Match" if match.match_score >= 50 else "Low Match"
-    score_display(
-        score=match.match_score,
-        tier=tier,
-        description=match.score_explanation,
+    # Same markup as score_display(), but the explanation is a multi-line
+    # breakdown ("•" lines), so it goes through rich_text() to keep its lines.
+    tier_tone = {"Strong Match": "green", "Moderate Match": "amber"}.get(tier, "red")
+    meter_pct = max(0.0, min(100.0, float(match.match_score)))
+    st.html(
+        '<div class="cl-score">'
+        '<div class="cl-score-figure">'
+        f'<span class="cl-score-value">{match.match_score:.1f}%</span>'
+        '<span class="cl-score-caption">JD match</span>'
+        '</div>'
+        '<div class="cl-score-body">'
+        f'{pill(tier, tier_tone)}'
+        f'<div class="cl-score-desc cl-wrap">{rich_text(match.score_explanation)}</div>'
+        f'<div class="cl-meter cl-meter-{tier_tone}" role="meter" aria-valuemin="0" '
+        f'aria-valuemax="100" aria-valuenow="{meter_pct:.0f}" aria-label="JD match score">'
+        f'<i style="width:{meter_pct:.0f}%"></i></div>'
+        '</div>'
+        '</div>'
     )
 
     # Score breakdown
-    s1, s2, s3, s4 = st.columns(4)
-    s1.metric("Match Score", f"{match.match_score:.1f}%")
-    s2.metric("Requirements Matched", len(match.matched_requirements))
-    s3.metric("Requirements Missing", len(match.missing_requirements))
-    s4.metric("ATS Keywords Missing", len(match.missing_ats_keywords))
+    stat_cols = st.columns(3)
+    stats = [
+        (len(match.matched_requirements), "Requirements matched"),
+        (len(match.missing_requirements), "Requirements missing"),
+        (len(match.missing_ats_keywords), "ATS keywords missing"),
+    ]
+    for col, (value, label) in zip(stat_cols, stats):
+        with col:
+            st.html(
+                '<div class="cl-stat">'
+                f'<div class="cl-stat-value">{value}</div>'
+                f'<div class="cl-stat-label">{label}</div>'
+                '</div>'
+            )
 
     # ── JD EXTRACTED ────────────────────────────────────
-    st.markdown('<hr class="cl-divider">', unsafe_allow_html=True)
-    section_header("JD Intelligence", "What Was Extracted from the Job Description")
+    st.html('<hr class="cl-divider">')
+    section_header("", "What we extracted from the job description")
 
     jd_col1, jd_col2 = st.columns(2)
 
     with jd_col1:
-        st.markdown(f"""
-        <div class="cl-card">
-            <div style="font-size:0.72rem;color:#6366f1;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px;">Job Details</div>
-            <div><strong>Role:</strong> {jd.role_title or "Not specified"}</div>
-            <div><strong>Seniority:</strong> {jd.seniority_level}</div>
-            <div><strong>Experience Required:</strong> {', '.join(jd.experience_requirements) or "Not specified"}</div>
-        </div>
-        """, unsafe_allow_html=True)
+        experience_required = ', '.join(jd.experience_requirements) or "Not specified"
+        st.html(
+            '<div class="cl-card">'
+            '<div class="cl-card-title">Job details</div>'
+            '<table class="cl-kv">'
+            f'<tr><td>Role</td><td class="cl-wrap">{escape(str(jd.role_title or "Not specified"))}</td></tr>'
+            f'<tr><td>Seniority</td><td class="cl-wrap">{escape(str(jd.seniority_level))}</td></tr>'
+            f'<tr><td>Experience required</td><td class="cl-wrap">{escape(str(experience_required))}</td></tr>'
+            '</table>'
+            '</div>'
+        )
 
         if jd.required_skills:
-            st.markdown("**Required Skills**")
+            st.markdown("**Required skills**")
             skill_chips(jd.required_skills[:12], "default")
 
         if jd.preferred_skills:
-            st.markdown("**Preferred Skills**")
+            st.markdown("**Preferred skills**")
             skill_chips(jd.preferred_skills[:8], "gray")
 
     with jd_col2:
         if jd.responsibilities:
-            st.markdown("**Key Responsibilities**")
-            for resp in jd.responsibilities[:6]:
-                st.markdown(f"→ {resp}")
+            st.markdown("**Key responsibilities**")
+            resp_rows = "".join(
+                f'<li>{icon("arrow-right", 18)}<div class="cl-wrap">{rich_text(resp)}</div></li>'
+                for resp in jd.responsibilities[:6]
+            )
+            st.html(f'<ul class="cl-list">{resp_rows}</ul>')
 
         if jd.ats_keywords:
-            st.markdown("**ATS Keywords Detected**")
-            skill_chips(jd.ats_keywords[:15], "default")
+            st.markdown("**ATS keywords detected**")
+            keyword_tags = "".join(
+                f'<span class="cl-tag">{escape(str(kw))}</span>' for kw in jd.ats_keywords[:15]
+            )
+            st.html(f'<div class="cl-tags">{keyword_tags}</div>')
 
     # ── MATCH DETAILS ────────────────────────────────────
-    st.markdown('<hr class="cl-divider">', unsafe_allow_html=True)
+    st.html('<hr class="cl-divider">')
 
     mc1, mc2 = st.columns(2)
     with mc1:
-        section_header("", "Matched Requirements")
+        section_header("", "Matched requirements")
         if match.matched_requirements:
-            for req in match.matched_requirements:
-                st.markdown(f"""
-                <div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #f1f5f9;">
-                    <span style="color:#10b981;font-weight:700;">✓</span>
-                    <span style="color:#0f172a;font-size:0.9rem;">{req}</span>
-                </div>
-                """, unsafe_allow_html=True)
+            st.html(check_list(match.matched_requirements, "check"))
         else:
-            empty_state("😔", "No direct matches found", "Consider developing the required skills.")
+            empty_state("search", "No direct matches found", "Consider developing the required skills.")
 
     with mc2:
-        section_header("", "Missing Requirements")
+        section_header("", "Missing requirements")
         if match.missing_requirements:
-            for req in match.missing_requirements:
-                st.markdown(f"""
-                <div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #f1f5f9;">
-                    <span style="color:#ef4444;font-weight:700;">✗</span>
-                    <span style="color:#0f172a;font-size:0.9rem;">{req}</span>
-                </div>
-                """, unsafe_allow_html=True)
+            st.html(check_list(match.missing_requirements, "x"))
+        else:
+            empty_state(
+                "check-circle",
+                "No missing requirements identified",
+                "CareerLens found no requirement in this job description "
+                "that is absent from your resume.",
+            )
 
     # ── ALIGNMENT ───────────────────────────────────────
-    st.markdown('<hr class="cl-divider">', unsafe_allow_html=True)
-    section_header("Alignment Details", "Experience & Qualification Fit")
+    st.html('<hr class="cl-divider">')
+    section_header("", "Experience and qualification fit")
 
     a1, a2 = st.columns(2)
     with a1:
-        st.markdown(f"""
-        <div class="cl-card">
-            <div style="font-weight:700;color:#0f172a;margin-bottom:6px;">Experience Alignment</div>
-            <div style="color:#374151;font-size:0.9rem;">{match.experience_alignment}</div>
-        </div>
-        """, unsafe_allow_html=True)
+        st.html(
+            '<div class="cl-card">'
+            '<div class="cl-card-title">Experience alignment</div>'
+            f'<div class="cl-card-body cl-wrap">{rich_text(match.experience_alignment)}</div>'
+            '</div>'
+        )
 
     with a2:
-        st.markdown(f"""
-        <div class="cl-card">
-            <div style="font-weight:700;color:#0f172a;margin-bottom:6px;">Qualification Alignment</div>
-            <div style="color:#374151;font-size:0.9rem;">{match.qualification_alignment}</div>
-        </div>
-        """, unsafe_allow_html=True)
+        st.html(
+            '<div class="cl-card">'
+            '<div class="cl-card-title">Qualification alignment</div>'
+            f'<div class="cl-card-body cl-wrap">{rich_text(match.qualification_alignment)}</div>'
+            '</div>'
+        )
 
     # ── MISSING ATS KEYWORDS ─────────────────────────────
     if match.missing_ats_keywords:
-        st.markdown('<hr class="cl-divider">', unsafe_allow_html=True)
-        section_header("ATS Optimization", "Missing ATS Keywords", "Consider adding these if you genuinely have these skills.")
+        st.html('<hr class="cl-divider">')
+        section_header("", "Missing ATS keywords", "Consider adding these if you genuinely have these skills.")
         skill_chips(match.missing_ats_keywords, "orange")
 
     # ── RECOMMENDATIONS ──────────────────────────────────
     if match.recommendations:
-        st.markdown('<hr class="cl-divider">', unsafe_allow_html=True)
-        section_header("Recommendations", "How to Improve Your Match Score")
+        st.html('<hr class="cl-divider">')
+        section_header("", "How to improve your match score")
+        rec_rows = []
         for i, rec in enumerate(match.recommendations, 1):
-            st.markdown(f"""
-            <div class="cl-card cl-card-accent">
-                <div style="display:flex;gap:12px;align-items:flex-start;">
-                    <div style="background:#4f46e5;color:white;border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:0.8rem;flex-shrink:0;">{i}</div>
-                    <div style="color:#374151;font-size:0.9rem;">{rec}</div>
-                </div>
-            </div>
-            """, unsafe_allow_html=True)
+            rec_rows.append(
+                f'<li><span class="cl-num">{i}</span><div class="cl-wrap">{rich_text(rec)}</div></li>'
+            )
+        st.html(f'<ol class="cl-list cl-measure">{"".join(rec_rows)}</ol>')
 
     # ── VERIFICATION ─────────────────────────────────────
     if state.verification:
-        st.markdown('<hr class="cl-divider">', unsafe_allow_html=True)
-        section_header("Verification", "Quality Check")
+        st.html('<hr class="cl-divider">')
+        section_header("", "Quality check")
         verification_status(state.verification)
 
     # ── AGENT ACTIVITY ───────────────────────────────────
-    st.markdown('<hr class="cl-divider">', unsafe_allow_html=True)
-    with st.expander("Agent Activity Log", expanded=False):
+    st.html('<hr class="cl-divider">')
+    with st.expander("Agent activity log", expanded=False):
         agent_activity_panel(st.session_state.get("agent_executions", []))

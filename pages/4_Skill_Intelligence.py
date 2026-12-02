@@ -6,6 +6,7 @@ matched skills, skill gaps, and priority recommendations.
 
 import os
 import sys
+from html import escape
 
 import pandas as pd
 import plotly.express as px
@@ -26,7 +27,7 @@ sys.path.insert(
 
 st.set_page_config(
     page_title="Skill Intelligence | CareerLens AI",
-    page_icon="📊",
+    page_icon=":material/insights:",
     layout="wide",
 )
 
@@ -38,11 +39,16 @@ st.set_page_config(
 from core.ui_components import (
     inject_css,
     sidebar_branding,
-    hero_banner,
+    page_header,
     section_header,
     skill_chips,
     score_display,
     empty_state,
+    notice,
+    pill,
+    style_chart,
+    CHART,
+    card_grid,
 )
 
 from core.market_service import get_role_market_df
@@ -67,15 +73,10 @@ sidebar_branding()
 # HERO
 # ============================================================
 
-hero_banner(
-    badge="Skill Intelligence",
-    title="Understand market demand.",
-    title_highlight="Close your skill gaps.",
-    subtitle=(
-        "Explore CareerLens market intelligence, compare your resume "
-        "against role-specific skill demand, and identify the skills "
-        "that can have the greatest impact on your career readiness."
-    ),
+page_header(
+    "Skill Intelligence",
+    "Explore role-specific skill demand from CareerLens market data, compare it "
+    "with your resume and find the skills with the greatest impact on your career readiness.",
 )
 
 
@@ -182,14 +183,9 @@ def priority_reason(demand_percentage: float) -> str:
 # MARKET EXPLORER
 # ============================================================
 
-st.markdown(
-    '<hr class="cl-divider">',
-    unsafe_allow_html=True,
-)
-
 section_header(
-    "Market Explorer",
-    "Role Skill Demand Map",
+    "",
+    "Role skill demand map",
     (
         "Explore the skills employers commonly expect for a role "
         "and compare their relative demand."
@@ -197,15 +193,25 @@ section_header(
 )
 
 
+# One filter card: role, demand level and skill category.
+filter_box = st.container(border=True)
+
+with filter_box:
+
+    role_col, filter_col1, filter_col2 = st.columns(3)
+
+
 # ============================================================
 # ROLE
 # ============================================================
 
-explore_role = st.selectbox(
-    "Select Role to Explore",
-    SUPPORTED_ROLES,
-    key="skill_intelligence_role",
-)
+with role_col:
+
+    explore_role = st.selectbox(
+        "Select Role to Explore",
+        SUPPORTED_ROLES,
+        key="skill_intelligence_role",
+    )
 
 
 # ============================================================
@@ -270,8 +276,6 @@ else:
 # FILTERS
 # ============================================================
 
-filter_col1, filter_col2 = st.columns(2)
-
 with filter_col1:
 
     demand_filter = st.multiselect(
@@ -290,6 +294,14 @@ with filter_col2:
         default=[],
         placeholder="All categories",
         key="skill_category_filter",
+    )
+
+
+with filter_box:
+
+    st.caption(
+        "The demand level and category filters apply to the demand chart. "
+        "Top market skills always shows the role's highest-demand scored skills."
     )
 
 
@@ -352,16 +364,11 @@ if not role_df.empty:
 
     if not top_df.empty:
 
-        st.markdown("### Top Market Skills")
+        section_header("", "Top market skills", "")
 
-        top_columns = st.columns(
-            len(top_df)
-        )
+        top_cards = []
 
-        for column, (_, row) in zip(
-            top_columns,
-            top_df.iterrows(),
-        ):
+        for _, row in top_df.iterrows():
 
             skill = str(
                 row.get(
@@ -384,35 +391,36 @@ if not role_df.empty:
                 )
             )
 
-            with column:
+            # One card per skill: name, category, demand.
+            top_cards.append(
+                '<div class="cl-card cl-stack">'
+                '<div>'
+                f'<div class="cl-card-title cl-wrap">{escape(skill)}</div>'
+                f'<div class="cl-small cl-muted cl-wrap">{escape(category)}</div>'
+                '</div>'
+                '<div>'
+                f'<div class="cl-stat-value">{demand:.0f}%</div>'
+                '<div class="cl-stat-label">Market demand</div>'
+                '</div>'
+                '</div>'
+            )
 
-                # Native Streamlit card.
-                # No raw HTML, so HTML cannot appear as text.
-                with st.container(border=True):
-
-                    st.caption(category)
-
-                    st.markdown(
-                        f"**{skill}**"
-                    )
-
-                    st.metric(
-                        label="Market Demand",
-                        value=f"{demand:.0f}%"
-                    )
+        st.html(card_grid(top_cards))
 
 
 # ============================================================
 # MARKET DEMAND VISUALIZATION
 # ============================================================
 
-st.markdown("### Market Demand Visualization")
+section_header("", "Market demand by skill", "")
 
 
 if filtered_df.empty:
 
-    st.info(
-        "No skills match the selected filters."
+    empty_state(
+        "bar-chart",
+        "No skills match the selected filters",
+        "Try a different demand level or skill category.",
     )
 
 else:
@@ -432,8 +440,10 @@ else:
 
     if scored_df.empty:
 
-        st.info(
-            "No scored skills match the selected filters."
+        empty_state(
+            "bar-chart",
+            "No scored skills match the selected filters",
+            "Try a different demand level or skill category.",
         )
 
     else:
@@ -471,9 +481,16 @@ else:
             orientation="h",
             height=chart_height,
 
+            # One accent colour: the roles carry up to ten
+            # categories, more than the chart palette can tell
+            # apart. The category stays in the hover.
+            color_discrete_sequence=[
+                CHART["blue"],
+            ],
+
             labels={
                 "Demand_Percentage":
-                    "Market Demand (%)",
+                    "Market demand (%)",
 
                 "Standardized_Skill":
                     "Skill",
@@ -483,47 +500,36 @@ else:
             },
         )
 
+        style_chart(fig)
+
         fig.update_layout(
 
+            showlegend=False,
+
+            # No title or legend above the bars, so no top gap.
             margin=dict(
-                l=10,
-                r=10,
-                t=50,
-                b=10,
-            ),
-
-            plot_bgcolor="rgba(0,0,0,0)",
-            paper_bgcolor="rgba(0,0,0,0)",
-
-            legend=dict(
-                orientation="h",
-                yanchor="bottom",
-                y=1.02,
-                xanchor="left",
-                x=0,
-                title=None,
-            ),
-
-            font=dict(
-                family="Inter, sans-serif",
-                size=11,
+                t=8,
             ),
 
             xaxis=dict(
-                gridcolor="#f1f5f9",
                 ticksuffix="%",
-                title="Market Demand (%)",
+                title=dict(
+                    text="Market demand (%)",
+                ),
             ),
 
+            # Largest bar at the top, across all categories.
             yaxis=dict(
                 title=None,
+                categoryorder="total ascending",
             ),
         )
 
         fig.update_traces(
             hovertemplate=(
                 "<b>%{y}</b>"
-                "<br>Market Demand: %{x:.1f}%"
+                "<br>%{fullData.name}"
+                "<br>Market demand: %{x:.1f}%"
                 "<extra></extra>"
             )
         )
@@ -548,10 +554,7 @@ else:
 # PERSONAL ANALYSIS DIVIDER
 # ============================================================
 
-st.markdown(
-    '<hr class="cl-divider">',
-    unsafe_allow_html=True,
-)
+st.html('<hr class="cl-divider">')
 
 
 # ============================================================
@@ -561,7 +564,7 @@ st.markdown(
 if "cl_state" not in st.session_state:
 
     empty_state(
-        "📊",
+        "bar-chart",
         "No personal analysis yet",
         (
             "Go to Resume Analyzer, upload your resume, "
@@ -596,7 +599,7 @@ else:
     ):
 
         empty_state(
-            "📊",
+            "bar-chart",
             "No personal analysis yet",
             (
                 "Run Resume Analyzer first so CareerLens "
@@ -629,11 +632,12 @@ else:
         # ====================================================
 
         section_header(
-            "Your Analysis",
+            "",
             (
-                f"Market Fit: "
-                f"{market_fit.fit_score:.1f}% "
-                f"for {market_fit.target_role}"
+                f"Market fit for "
+                f'<span class="cl-wrap">'
+                f"{escape(str(market_fit.target_role))}"
+                f"</span>"
             ),
             (
                 "Based on skills detected in your resume "
@@ -647,6 +651,8 @@ else:
             description=(
                 market_fit.summary_explanation
             ),
+            # Same one-decimal precision as the Market fit tile.
+            decimals=1,
         )
 
 
@@ -654,84 +660,46 @@ else:
         # SUMMARY METRICS
         # ====================================================
 
-        st.markdown("### Analysis Summary")
+        section_header("", "Analysis summary", "")
 
-        summary_cols = st.columns(4)
+        total_role_skills = (
+            len(matched_skills)
+            + len(missing_skills)
+        )
 
-
-        with summary_cols[0]:
-
-            with st.container(border=True):
-
-                st.metric(
-                    "Market Fit",
-                    f"{market_fit.fit_score:.1f}%"
-                )
-
-                st.caption(
-                    "Demand-weighted score"
-                )
-
-
-        with summary_cols[1]:
-
-            with st.container(border=True):
-
-                st.metric(
-                    "Matched Skills",
-                    len(matched_skills)
-                )
-
-                st.caption(
-                    "Skills evidenced in your resume"
-                )
-
-
-        with summary_cols[2]:
-
-            with st.container(border=True):
-
-                st.metric(
-                    "Skill Gaps",
-                    len(missing_skills)
-                )
-
-                st.caption(
-                    "Missing target-role skills"
-                )
-
-
-        with summary_cols[3]:
-
-            total_role_skills = (
-                len(matched_skills)
-                + len(missing_skills)
-            )
-
-            with st.container(border=True):
-
-                st.metric(
-                    "Role Skills",
-                    total_role_skills
-                )
-
-                st.caption(
-                    "Skills evaluated"
-                )
+        st.html(card_grid([
+            '<div class="cl-stat">'
+            f'<div class="cl-stat-value">{market_fit.fit_score:.1f}%</div>'
+            '<div class="cl-stat-label">Market fit</div>'
+            '<div class="cl-small cl-muted">Demand-weighted score</div>'
+            '</div>',
+            '<div class="cl-stat">'
+            f'<div class="cl-stat-value">{len(matched_skills)}</div>'
+            '<div class="cl-stat-label">Matched skills</div>'
+            '<div class="cl-small cl-muted">Skills evidenced in your resume</div>'
+            '</div>',
+            '<div class="cl-stat">'
+            f'<div class="cl-stat-value">{len(missing_skills)}</div>'
+            '<div class="cl-stat-label">Skill gaps</div>'
+            '<div class="cl-small cl-muted">Missing target-role skills</div>'
+            '</div>',
+            '<div class="cl-stat">'
+            f'<div class="cl-stat-value">{total_role_skills}</div>'
+            '<div class="cl-stat-label">Role skills</div>'
+            '<div class="cl-small cl-muted">Skills evaluated</div>'
+            '</div>',
+        ]))
 
 
         # ====================================================
         # MATCHED SKILLS
         # ====================================================
 
-        st.markdown(
-            '<hr class="cl-divider">',
-            unsafe_allow_html=True,
-        )
+        st.html('<hr class="cl-divider">')
 
         section_header(
             "",
-            "Your Strengths for This Role",
+            "Your strengths for this role",
             (
                 "Skills already present in your resume "
                 "that match the target-role market profile."
@@ -754,13 +722,15 @@ else:
             ]
 
             skill_chips(
-                matched_names[:20]
+                matched_names[:20],
+                "green",
             )
 
         else:
 
-            st.info(
-                "No market-matched skills were identified."
+            notice(
+                "No market-matched skills were identified",
+                tone="info",
             )
 
 
@@ -768,14 +738,11 @@ else:
         # TOP PRIORITY GAPS
         # ====================================================
 
-        st.markdown(
-            '<hr class="cl-divider">',
-            unsafe_allow_html=True,
-        )
+        st.html('<hr class="cl-divider">')
 
         section_header(
-            "Priority Development",
-            "Top Skill Gaps to Work On",
+            "",
+            "Top skill gaps to work on",
             (
                 "Start with missing skills that have the "
                 "highest market demand for your target role."
@@ -793,18 +760,10 @@ else:
 
         if priority_gaps:
 
-            priority_columns = st.columns(
-                len(priority_gaps)
-            )
+            gap_cards = []
 
-            for index, (
-                column,
-                gap,
-            ) in enumerate(
-                zip(
-                    priority_columns,
-                    priority_gaps,
-                ),
+            for index, gap in enumerate(
+                priority_gaps,
                 start=1,
             ):
 
@@ -812,51 +771,53 @@ else:
                     gap.demand_percentage
                 )
 
-                with column:
+                if priority == "High":
 
-                    with st.container(
-                        border=True
-                    ):
+                    priority_pill = pill(
+                        "High priority",
+                        "red",
+                    )
 
-                        st.caption(
-                            f"PRIORITY GAP #{index}"
-                        )
+                elif priority == "Medium":
 
-                        st.markdown(
-                            f"**{gap.skill}**"
-                        )
+                    priority_pill = pill(
+                        "Medium priority",
+                        "amber",
+                    )
 
-                        st.metric(
-                            "Market Demand",
-                            f"{gap.demand_percentage:.0f}%"
-                        )
+                else:
 
-                        st.caption(
-                            gap.category
-                        )
+                    priority_pill = pill(
+                        "Lower priority",
+                        "gray",
+                    )
 
-                        if priority == "High":
+                # One card per gap: rank, name, category,
+                # demand and learning priority.
+                gap_cards.append(
+                    '<div class="cl-card cl-stack">'
+                    '<div>'
+                    '<div class="cl-row">'
+                    f'<div class="cl-card-title cl-wrap">{escape(str(gap.skill))}</div>'
+                    f'<span class="cl-q-num">#{index}</span>'
+                    '</div>'
+                    f'<div class="cl-small cl-muted cl-wrap">{escape(str(gap.category))}</div>'
+                    '</div>'
+                    '<div>'
+                    f'<div class="cl-stat-value">{gap.demand_percentage:.0f}%</div>'
+                    '<div class="cl-stat-label">Market demand</div>'
+                    '</div>'
+                    f'<div>{priority_pill}</div>'
+                    '</div>'
+                )
 
-                            st.error(
-                                "High learning priority"
-                            )
-
-                        elif priority == "Medium":
-
-                            st.warning(
-                                "Medium learning priority"
-                            )
-
-                        else:
-
-                            st.info(
-                                "Supporting priority"
-                            )
+            st.html(card_grid(gap_cards))
 
         else:
 
-            st.success(
-                "No skill gaps identified."
+            notice(
+                "No skill gaps identified",
+                tone="success",
             )
 
 
@@ -864,14 +825,11 @@ else:
         # CATEGORY BREAKDOWN
         # ====================================================
 
-        st.markdown(
-            '<hr class="cl-divider">',
-            unsafe_allow_html=True,
-        )
+        st.html('<hr class="cl-divider">')
 
         section_header(
             "",
-            "Skills by Category",
+            "Skills by category",
             (
                 "See where your profile is strongest "
                 "and where the largest gaps remain."
@@ -973,7 +931,7 @@ else:
                         "Matched"
                     ],
 
-                    marker_color="#4f46e5",
+                    marker_color=CHART["green"],
 
                     hovertemplate=(
                         "<b>%{x}</b>"
@@ -996,7 +954,7 @@ else:
                         "Missing"
                     ],
 
-                    marker_color="#e2e8f0",
+                    marker_color=CHART["gray"],
 
                     hovertemplate=(
                         "<b>%{x}</b>"
@@ -1007,38 +965,27 @@ else:
             )
 
 
+            style_chart(fig2)
+
             fig2.update_layout(
 
                 barmode="stack",
 
                 height=380,
 
-                margin=dict(
-                    l=0,
-                    r=0,
-                    t=20,
-                    b=20,
-                ),
-
-                plot_bgcolor="rgba(0,0,0,0)",
-
-                paper_bgcolor="rgba(0,0,0,0)",
-
+                # Matched first in the legend, as in the stack.
                 legend=dict(
                     orientation="h",
                     yanchor="bottom",
                     y=1.02,
                     x=0,
-                ),
-
-                font=dict(
-                    family="Inter, sans-serif",
-                    size=11,
+                    traceorder="normal",
                 ),
 
                 yaxis=dict(
-                    title="Number of Skills",
-                    gridcolor="#f1f5f9",
+                    title=dict(
+                        text="Number of skills",
+                    ),
                     dtick=1,
                 ),
 
@@ -1056,19 +1003,25 @@ else:
                 },
             )
 
+        else:
+
+            empty_state(
+                "bar-chart",
+                "No skills to chart",
+                "Category totals appear once the analysis finds matched "
+                "or missing skills for this role.",
+            )
+
 
         # ====================================================
         # FULL GAP TABLE
         # ====================================================
 
-        st.markdown(
-            '<hr class="cl-divider">',
-            unsafe_allow_html=True,
-        )
+        st.html('<hr class="cl-divider">')
 
         section_header(
             "",
-            "Full Skill Gap Analysis",
+            "Full skill gap analysis",
             (
                 "Complete list of missing skills ordered "
                 "by market demand."
@@ -1153,7 +1106,7 @@ else:
 
                     "Market Demand":
                         st.column_config.ProgressColumn(
-                            "Market Demand",
+                            "Market demand",
                             help=(
                                 "Relative market demand "
                                 "in the CareerLens dataset."
@@ -1164,21 +1117,25 @@ else:
                         ),
 
                     "Demand Level":
+                        # Pixel widths fit the full header text;
+                        # "small" cut it to "Demand le".
                         st.column_config.TextColumn(
-                            "Demand Level",
-                            width="small",
+                            "Demand level",
+                            width=130,
                         ),
 
                     "Learning Priority":
                         st.column_config.TextColumn(
-                            "Learning Priority",
-                            width="small",
+                            "Learning priority",
+                            width=140,
                         ),
 
+                    # No fixed width: this column takes the
+                    # remaining space, so the table never scrolls
+                    # sideways on a desktop screen.
                     "Market Relevance":
                         st.column_config.TextColumn(
-                            "Market Relevance",
-                            width="large",
+                            "Market relevance",
                         ),
                 },
             )
@@ -1186,9 +1143,10 @@ else:
 
         else:
 
-            st.success(
+            notice(
                 "Your resume currently covers all "
-                "scored market skills for this role."
+                "scored market skills for this role",
+                tone="success",
             )
 
 
@@ -1196,13 +1154,10 @@ else:
 # DATA NOTE
 # ============================================================
 
-st.markdown(
-    '<hr class="cl-divider">',
-    unsafe_allow_html=True,
-)
+st.html('<hr class="cl-divider">')
 
 with st.expander(
-    "ℹ️ About CareerLens market data"
+    "About CareerLens market data"
 ):
 
     st.markdown(
