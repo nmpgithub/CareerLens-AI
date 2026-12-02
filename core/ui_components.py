@@ -919,6 +919,8 @@ APP_NAV = [
         ("pages/8_Agent_Activity.py", "Agent Activity", ":material/monitoring:"),
         ("pages/9_Plans.py", "Plans", ":material/workspace_premium:"),
         ("app.py", "Home", ":material/home:"),
+        # The Admin page asks for its own password before showing anything.
+        ("pages/11_Admin.py", "Admin", ":material/admin_panel_settings:"),
     ]),
 ]
 
